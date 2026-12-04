@@ -4,6 +4,7 @@ import { anioSugerido, aniosPermitidos, hoyChihuahua, montoEsperado, tipoMembres
 import { RESEND_SECONDS, parseMonto, validateEmail } from './validate.mjs';
 import { motivoNecesario } from './errors.mjs';
 import { parseCodeDeepLink, stripCodeDeepLinkFromHistory } from './deepLink.mjs';
+import { defaultRouteFor, parseRouteFromHash, routeAllowed } from './router.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 
 const root = document.getElementById('portal-root');
@@ -35,9 +36,33 @@ const api = createPortalApi(client, { allowedOrigin: new URL(SUPABASE_URL).origi
 
 const LOAD_ERROR = 'No pudimos cargar su información. Si ya envió un aviso o una decisión, no lo repita.';
 
+function portalContext() {
+  return {
+    staff: Boolean(state.staff),
+    hasSocio: (state.socios || []).length > 0,
+  };
+}
+
+function syncRoute({ replace = false } = {}) {
+  if (state.screen !== 'app') return;
+  const ctx = portalContext();
+  let route = parseRouteFromHash(window.location.hash);
+  if (!routeAllowed(route, ctx)) {
+    route = defaultRouteFor(ctx);
+    const next = `${window.location.pathname}${window.location.search}#${route}`;
+    if (replace) window.history.replaceState(null, '', next);
+    else window.location.hash = route;
+  }
+  state.route = route;
+}
+
 function paint() {
   state.drafts = captureDecideDrafts(root, state.drafts || {});
+  if (state.screen === 'app') syncRoute({ replace: true });
   root.innerHTML = renderPortal(state);
+  if (state.screen === 'app' && state.route === 'cuotas') {
+    refreshPreview();
+  }
 }
 
 function showLoadError(message = LOAD_ERROR) {
@@ -73,6 +98,7 @@ function applyHome(data) {
     busy: false,
     error: '',
     userEmail: data.email,
+    telefono: data.telefono || '',
     roles: data.roles,
     socios: data.socios,
     membresias: data.membresias,
@@ -90,8 +116,11 @@ function applyHome(data) {
     adminNote: '',
     esperadoTexto: 'Elija la fecha para consultar la cuota.',
   });
+  if (!window.location.hash) {
+    const initial = defaultRouteFor(portalContext());
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${initial}`);
+  }
   paint();
-  refreshPreview();
 }
 
 async function reloadHome() {
@@ -280,6 +309,14 @@ root.addEventListener('submit', async (event) => {
     if (result.ok) form.reset();
     return;
   }
+  if (form.id === 'phone-form') {
+    const msg = document.getElementById('phone-msg');
+    const result = await api.setTelefono(new FormData(form).get('telefono'));
+    if (msg) msg.textContent = result.message;
+    if (result.ok) state.telefono = result.telefono || '';
+    state.phoneMsg = result.message;
+    return;
+  }
   if (form.classList.contains('decide-form')) {
     const submitter = event.submitter;
     const decision = submitter?.value;
@@ -425,6 +462,12 @@ root.addEventListener('click', async (event) => {
 root.addEventListener('change', (event) => {
   if (event.target?.id === 'fecha') syncAnioOptions();
   if (['fecha', 'anio', 'socio'].includes(event.target?.id)) refreshPreview();
+});
+
+window.addEventListener('hashchange', () => {
+  if (state.screen !== 'app') return;
+  syncRoute({ replace: true });
+  paint();
 });
 
 boot();

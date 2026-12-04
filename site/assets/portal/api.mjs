@@ -77,6 +77,15 @@ export function createPortalApi(client, deps = {}) {
       return { ok: true, message: 'Listo. La próxima vez también puede entrar con esa contraseña, si la Sección lo tiene habilitado.' };
     },
 
+    async setTelefono(raw) {
+      const telefono = String(raw || '').trim().slice(0, 32);
+      const { error } = await client.auth.updateUser({
+        data: { telefono: telefono || null },
+      });
+      if (error) return fail(mapAuthError(error, 'password'));
+      return { ok: true, message: telefono ? 'Guardamos su teléfono.' : 'Quitamos el teléfono de su perfil.', telefono };
+    },
+
     async previewMonto(socioId, fecha, anio) {
       const { data, error } = await client.rpc('calcular_monto_esperado', {
         p_socio_id: socioId,
@@ -228,9 +237,11 @@ export function createPortalApi(client, deps = {}) {
           pendientes.push(item);
         }
       }
+      const meta = user.user_metadata || {};
       return {
         ok: true,
         email: user.email || '',
+        telefono: meta.telefono || meta.phone || user.phone || '',
         roles,
         socios,
         membresias: membresias.map((m) => ({ socioId: m.socio_id, anio: Number(m.anio), estado: m.estado })),

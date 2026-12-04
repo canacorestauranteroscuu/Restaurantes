@@ -18,6 +18,8 @@ import {
   validatePassword,
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
+import { defaultRouteFor, navRoutes, parseRouteFromHash, routeAllowed } from '../site/assets/portal/router.mjs';
+import { logoSrcForNombre, slugify } from '../site/assets/portal/logos.mjs';
 import { captureDecideDrafts, escapeHtml, renderPortal } from '../site/assets/portal/view.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -364,6 +366,7 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
   assert.equal(escapeHtml(`<img src=x onerror=alert(1)>`), '&lt;img src=x onerror=alert(1)&gt;');
   const socio = renderPortal({
     screen: 'app',
+    route: 'cuotas',
     userEmail: 'socio@example.test',
     roles: ['socio'],
     socios: [{ id: SOCIO, nombre: 'Fonda <Puente>', esSocioBase: false }],
@@ -385,6 +388,7 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
 
   const propio = renderPortal({
     screen: 'app',
+    route: 'staff',
     userEmail: 'tesorero@example.test',
     roles: ['tesorero'],
     socios: [{ id: SOCIO, nombre: 'Fonda del Puente', esSocioBase: true }],
@@ -408,6 +412,7 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
 
   const lectura = renderPortal({
     screen: 'app',
+    route: 'staff',
     userEmail: 'lectura@example.test',
     roles: ['admin_lectura'],
     socios: [],
@@ -474,6 +479,7 @@ test('la corrección del tesorero sobrevive al redibujado', () => {
   assert.deepEqual(drafts.p2, { fecha: '2026-10-20', override: '900', motivo: 'Cuota de octubre' });
   const html = renderPortal({
     screen: 'app',
+    route: 'staff',
     userEmail: 'tesorero@example.test',
     roles: ['tesorero'],
     socios: [],
@@ -542,6 +548,74 @@ test('el deep link paso=codigo abre invitación sin sendCode', () => {
     assert.match(tpl, /urlquery/);
     assert.doesNotMatch(tpl, /paso=codigo&email=\{\{ \.Email \}\}/);
   }
+});
+
+test('navegación por hash y secciones según rol', () => {
+  assert.equal(parseRouteFromHash(''), 'inicio');
+  assert.equal(parseRouteFromHash('#cuotas'), 'cuotas');
+  assert.equal(parseRouteFromHash('#desconocido'), 'inicio');
+  assert.equal(routeAllowed('staff', { staff: false }), false);
+  assert.equal(routeAllowed('staff', { staff: true }), true);
+  assert.equal(routeAllowed('cuotas', { staff: false, hasSocio: false }), false);
+  assert.equal(defaultRouteFor({ staff: true, hasSocio: false }), 'staff');
+
+  const socioShell = renderPortal({
+    screen: 'app',
+    route: 'inicio',
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda del Puente', esSocioBase: false }],
+    membresias: [{ socioId: SOCIO, anio: 2026, estado: 'activa' }],
+    hoy: '2026-11-19',
+    staff: false,
+  });
+  assert.match(socioShell, /href="#cuotas"/);
+  assert.match(socioShell, /href="#cuenta"/);
+  assert.match(socioShell, /id="portal-settings"/);
+  assert.doesNotMatch(socioShell, /Presidencia\/Tesorería/);
+
+  const staffShell = renderPortal({
+    screen: 'app',
+    route: 'inicio',
+    userEmail: 'tesorero@example.test',
+    roles: ['tesorero'],
+    socios: [],
+    hoy: '2026-11-19',
+    staff: true,
+    puedeAprobar: true,
+    pendientes: [],
+  });
+  assert.match(staffShell, /Presidencia\/Tesorería/);
+  assert.equal(navRoutes({ staff: true }).some((r) => r.id === 'staff'), true);
+
+  const cuenta = renderPortal({
+    screen: 'app',
+    route: 'cuenta',
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda del Puente', esSocioBase: false }],
+    hoy: '2026-11-19',
+    staff: false,
+  });
+  assert.match(cuenta, /id="sign-out"/);
+  assert.match(cuenta, /id="password-form"/);
+
+  const fichaNb = renderPortal({
+    screen: 'app',
+    route: 'ficha',
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'naturalbalance.club', esSocioBase: false }],
+    membresias: [],
+    hoy: '2026-11-19',
+    staff: false,
+  });
+  assert.match(fichaNb, /portal-rest-name/);
+  assert.match(fichaNb, /naturalbalance\.club/);
+  assert.doesNotMatch(fichaNb, /<a[^>]*>naturalbalance\.club<\/a>/);
+
+  assert.equal(slugify('naturalbalance.club'), 'naturalbalance-club');
+  assert.match(logoSrcForNombre('naturalbalance.club'), /naturalbalance-club\.webp/);
 });
 
 test('el repo no guarda la service role ni abre otros origenes', () => {

@@ -124,7 +124,10 @@ async function installApi(page) {
     if (path.endsWith('/verify')) {
       return json(route, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
     }
-    if (path.endsWith('/user')) return json(route, userOf(mode.email || 'socio@example.test'));
+    if (path.endsWith('/user')) {
+      if (req.method() === 'PUT' || req.method() === 'PATCH') return json(route, userOf(mode.email || 'socio@example.test'));
+      return json(route, userOf(mode.email || 'socio@example.test'));
+    }
     if (path.endsWith('/logout')) return route.fulfill({ status: 204, body: '' });
     if (path.includes('/token')) {
       return json(route, {
@@ -246,6 +249,18 @@ async function installApi(page) {
   });
 }
 
+async function shotSection(page, name, mobile = false) {
+  const suffix = mobile ? 'mobile' : 'desktop';
+  if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+  else await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: join(shotDir, `portal_${name}_${suffix}.png`), fullPage: true });
+}
+
+async function gotoRoute(page, route) {
+  await page.goto(`${base}/portal/#${route}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('.portal-app').waitFor();
+}
+
 async function setSession(page, email) {
   mode.email = email;
   const session = {
@@ -297,8 +312,9 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
     { waitUntil: 'domcontentloaded' },
   );
   assert.equal(new URL(page.url()).search, '');
-  await page.getByRole('heading', { name: 'Su membresía' }).waitFor();
+  await page.getByText('Fonda del Puente').first().waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Ingrese su código' }).count(), 0);
+  await gotoRoute(page, 'cuenta');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
   mode.role = 'login';
@@ -344,9 +360,14 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   mode.otp = 'ok';
   mode.role = 'socio';
   await setSession(page, 'socio@example.test');
-  await page.getByRole('heading', { name: 'Su membresía' }).waitFor();
   await page.getByText('Fonda del Puente').first().waitFor();
-  await page.getByText('Al día').waitFor();
+  await page.locator('.portal-year--ok').waitFor();
+  for (const section of ['inicio', 'ficha', 'cuotas', 'calendario', 'info', 'cuenta']) {
+    await gotoRoute(page, section);
+    await shotSection(page, section, false);
+    await shotSection(page, section, true);
+  }
+  await gotoRoute(page, 'cuotas');
   await page.locator('#monto').fill('1200');
   await page.locator('#comprobante').setInputFiles({
     name: 'ticket.pdf',
@@ -358,6 +379,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.deepEqual(uploads, ['false']);
   await page.screenshot({ path: join(shotDir, 'portal_socio_reportar.png'), fullPage: true });
 
+  await gotoRoute(page, 'cuenta');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
   const stored = await page.evaluate(() => localStorage.getItem('sb-lynbusuqmexsehpvaqev-auth-token'));
@@ -365,7 +387,10 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
 
   mode.role = 'tesorero';
   await setSession(page, 'tesoreria@example.test');
+  await gotoRoute(page, 'staff');
   await page.getByRole('heading', { name: 'Pagos por revisar' }).waitFor();
+  await shotSection(page, 'staff', false);
+  await shotSection(page, 'staff', true);
   await page.getByText('otro firmante').waitFor();
   const cocinaPendiente = page.locator('article.portal-ficha').filter({ hasText: 'Cocina Norte' });
   await cocinaPendiente.getByText('Lleva más de 24 horas').waitFor();
@@ -396,6 +421,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   await page.getByText('puede consultar').waitFor();
   assert.equal(await page.locator('button[value="aprobar"]').count(), 0);
   await page.screenshot({ path: join(shotDir, 'portal_admin_lectura.png'), fullPage: true });
+  await gotoRoute(page, 'cuenta');
   await page.locator('#password').fill('corta');
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
   await page.getByText('al menos 10 caracteres').waitFor();
@@ -409,7 +435,10 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.equal(await page.getByText('Abriendo su sesión').count(), 0);
   assert.equal(await page.locator('#retry-home').isDisabled(), false);
   await page.getByRole('button', { name: 'Reintentar' }).click();
+  await gotoRoute(page, 'staff');
   await page.getByText('puede consultar').waitFor();
+  await page.locator('#portal-settings').click();
+  await page.getByRole('heading', { name: 'Mi cuenta' }).waitFor();
 
   await context.close();
 });
