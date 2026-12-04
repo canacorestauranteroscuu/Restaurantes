@@ -421,7 +421,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   mode.role = 'lectura';
   await setSession(page, 'consulta@example.test');
   await page.goto(`${base}/portal/#/revision`, { waitUntil: 'domcontentloaded' });
-  await page.getByText('Puede consultar la cola.').waitFor();
+  await page.getByText('Puedes consultar la cola.').waitFor();
   assert.equal(await page.locator('button[value="aprobar"]').count(), 0);
   await page.screenshot({ path: join(shotDir, 'portal_admin_lectura.png'), fullPage: true });
   await page.locator('a[href="#/cuenta"]').first().click();
@@ -441,7 +441,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   await page.getByRole('button', { name: 'Reintentar' }).click();
   await page.locator('aside[aria-label="Menú del portal"]').waitFor({ timeout: 15000 });
   await page.goto(`${base}/portal/#/revision`, { waitUntil: 'domcontentloaded' });
-  await page.getByText('Puede consultar la cola.').waitFor();
+  await page.getByText('Puedes consultar la cola.').waitFor();
 
   await context.close();
 });
