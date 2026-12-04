@@ -109,9 +109,7 @@ async function reloadHome() {
   return true;
 }
 
-function applyInviteCodeDeepLink() {
-  const deep = parseCodeDeepLink(new URLSearchParams(window.location.search));
-  if (deep.strip) stripCodeDeepLinkFromHistory();
+function applyInviteCodeDeepLink(deep) {
   if (!deep.ok) return false;
   state.screen = 'code';
   state.email = deep.email;
@@ -128,9 +126,11 @@ async function boot() {
   state.error = '';
   paint();
   try {
+    const deep = parseCodeDeepLink(new URLSearchParams(window.location.search));
+    if (deep.strip) stripCodeDeepLinkFromHistory();
     const { data } = await client.auth.getSession();
     if (!data?.session) {
-      if (applyInviteCodeDeepLink()) return;
+      if (applyInviteCodeDeepLink(deep)) return;
       state.screen = 'login';
       return;
     }

@@ -517,8 +517,13 @@ test('el deep link paso=codigo abre invitación sin sendCode', () => {
   assert.match(app, /stripCodeDeepLinkFromHistory/);
   assert.match(app, /applyInviteCodeDeepLink/);
   const bootBlock = app.slice(app.indexOf('async function boot'), app.indexOf('function socioById'));
-  assert.match(bootBlock, /applyInviteCodeDeepLink\(\)/);
+  assert.match(bootBlock, /applyInviteCodeDeepLink\(deep\)/);
   assert.doesNotMatch(bootBlock, /sendCode/);
+  const stripAt = bootBlock.indexOf('stripCodeDeepLinkFromHistory');
+  const sessionAt = bootBlock.indexOf('getSession');
+  assert.ok(stripAt > -1 && sessionAt > -1 && stripAt < sessionAt);
+  const inviteFn = app.slice(app.indexOf('function applyInviteCodeDeepLink'), app.indexOf('async function boot'));
+  assert.doesNotMatch(inviteFn, /stripCodeDeepLinkFromHistory/);
 
   const xss = renderPortal({
     screen: 'code',
