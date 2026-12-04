@@ -52,17 +52,25 @@ export function renderLogin(state) {
       <label for="email">Correo</label>
       <input id="email" name="email" type="email" autocomplete="username" inputmode="email" required value="${escapeHtml(state.email || '')}">
       ${alert(state.error)}
-      <button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>Enviar código</button>
+      <div class="portal-actions">
+        <button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>Enviar código</button>
+        <button type="button" class="btn btn-ghost" id="have-code" ${state.busy ? 'disabled' : ''}>Ya tengo un código</button>
+      </div>
     </form>
   </section>`;
 }
 
 export function renderCode(state) {
   const wait = state.secondsLeft > 0;
+  const inviteOnly = state.codePrompt === 'invite';
+  const title = inviteOnly ? 'Ingrese su código' : 'Revise su correo';
+  const intro = inviteOnly
+    ? `Escriba el código de 6 dígitos del correo de invitación de la Sección para <strong>${escapeHtml(state.email)}</strong>.`
+    : `Si ese correo está invitado, le enviamos un código de 6 dígitos a <strong>${escapeHtml(state.email)}</strong>. Revise también el correo no deseado.`;
   return `<section class="portal-card">
     <p class="eyebrow">Código de acceso</p>
-    <h1>Revise su correo</h1>
-    <p>Si ese correo está invitado, le enviamos un código de 6 dígitos a <strong>${escapeHtml(state.email)}</strong>. Revise también el correo no deseado.</p>
+    <h1>${title}</h1>
+    <p>${intro}</p>
     <form id="code-form" class="portal-form" novalidate>
       <label for="code">Código</label>
       <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" pattern="[0-9]{6}" required>

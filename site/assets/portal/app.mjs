@@ -1,7 +1,7 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.mjs';
 import { createPortalApi } from './api.mjs';
 import { anioSugerido, aniosPermitidos, hoyChihuahua, montoEsperado, tipoMembresia } from './money.mjs';
-import { RESEND_SECONDS, parseMonto } from './validate.mjs';
+import { RESEND_SECONDS, parseMonto, validateEmail } from './validate.mjs';
 import { motivoNecesario } from './errors.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 
@@ -188,6 +188,7 @@ root.addEventListener('submit', async (event) => {
     }
     state.email = result.email;
     state.screen = 'code';
+    state.codePrompt = 'sent';
     state.error = '';
     startTimer();
     paint();
@@ -349,10 +350,27 @@ root.addEventListener('click', async (event) => {
     }
     return;
   }
+  if (btn.id === 'have-code') {
+    const email = validateEmail(document.getElementById('email')?.value);
+    if (!email.ok) {
+      state.error = email.error;
+      paint();
+      return;
+    }
+    state.email = email.email;
+    state.screen = 'code';
+    state.codePrompt = 'invite';
+    state.error = '';
+    stopTimer();
+    state.secondsLeft = 0;
+    paint();
+    return;
+  }
   if (btn.id === 'change-email') {
     stopTimer();
     state.screen = 'login';
     state.error = '';
+    state.codePrompt = '';
     state.secondsLeft = 0;
     paint();
     return;
@@ -365,6 +383,7 @@ root.addEventListener('click', async (event) => {
       paint();
       return;
     }
+    state.codePrompt = 'sent';
     state.error = '';
     startTimer();
     paint();
