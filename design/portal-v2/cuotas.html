@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071B33">
+<meta name="robots" content="noindex, nofollow">
+<title>Cuotas · Portal de socios — Sección Restauranteros</title>
+<link rel="stylesheet" href="assets/portal-v2.css">
+</head>
+<body class="app" data-page="cuotas">
+<main class="main" id="contenido">
+<div class="wrap">
+  <header class="page-head enter">
+    <div><p class="eyebrow">Membresía de la Sección</p><h1 class="title">Cuotas</h1><p class="lead">El estado de su membresía y los avisos de pago que ha enviado.</p></div>
+    <a class="btn btn-cta btn-lg" href="cuotas.html?reportar=1" data-reportar><i data-i="upload" class="ico-sm"></i>Reportar pago</a>
+  </header>
+
+  <div class="years">
+    <section class="card year is-paid enter" style="--i:1" aria-label="Membresía 2026">
+      <div class="row-split"><h2 class="yy">2026</h2><span class="chip chip-ok"><span class="dot"></span>Activa</span></div>
+      <div class="stamp"><span class="ring"><svg class="ico check-draw" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="w">Pagado</span></div>
+      <p class="note">Gracias por ser parte de la Sección este año.</p>
+    </section>
+    <section class="card year enter" style="--i:2" aria-label="Membresía 2027">
+      <div class="row-split"><h2 class="yy">2027</h2><span class="chip chip-info"><span class="dot"></span>En revisión</span></div>
+      <div class="stamp is-review"><span class="ring"><i data-i="clock"></i></span><span class="w" style="font-size:28px">Aviso recibido</span></div>
+      <p class="note">La Sección revisa su comprobante. La meta es resolverlo en 24 horas.</p>
+    </section>
+  </div>
+
+  <section class="card enter" style="--i:3;margin-top:20px" aria-labelledby="h-hist">
+    <div class="card-head"><h2 class="card-title" id="h-hist">Avisos de pago</h2></div>
+    <ul class="history">
+      <li>
+        <span class="hi-ico"><i data-i="file" class="ico-sm"></i></span>
+        <div><div class="h1">Membresía 2027 <span class="chip chip-info" style="margin-left:6px">Pendiente</span></div><div class="h2">Pagó el 2 de diciembre de 2026 · Transferencia</div></div>
+        <span class="amount">$1,200.00</span>
+      </li>
+      <li>
+        <span class="hi-ico"><i data-i="file" class="ico-sm"></i></span>
+        <div><div class="h1">Membresía 2027 <span class="chip chip-danger" style="margin-left:6px">Rechazado</span></div><div class="h2">Pagó el 28 de noviembre de 2026 · Transferencia</div></div>
+        <span class="amount">$1,200.00</span>
+        <div class="why"><strong>Motivo:</strong> el comprobante no se lee. Envíe otro aviso con una foto más clara.</div>
+      </li>
+    </ul>
+  </section>
+  <p class="small muted enter" style="--i:4;margin:14px 4px 0">Datos de ejemplo. La cuota la confirma el servidor al reportar.</p>
+</div>
+</main>
+
+<template id="t-reportar">
+<div class="scrim anim"></div>
+<section class="drawer anim" role="dialog" aria-modal="true" aria-labelledby="rep-t">
+  <div class="grabber"></div>
+  <div class="drawer-head"><h2 class="dt" id="rep-t">Reportar pago</h2><a class="icon-btn" href="cuotas.html" data-close aria-label="Cerrar"><i data-i="close"></i></a></div>
+  <form class="drawer-body" novalidate>
+    <div class="rep-id"><span class="tile tile--sm"><img src="assets/logos/el-nortenito-chihuahua.webp" alt=""></span><div><p class="ri-n">El Norteñito Chihuahua</p><p class="ri-s">Indique la fecha real del pago y el monto de su comprobante.</p></div></div>
+    <div class="field"><label for="fecha">Fecha del pago</label><input class="input" id="fecha" type="date" value="2026-12-04"></div>
+    <div class="field"><span class="lbl" id="anio-l">Año de la membresía</span>
+      <div class="seg" role="radiogroup" aria-labelledby="anio-l"><label><input type="radio" name="anio" value="2026"><span>2026</span></label><label><input type="radio" name="anio" value="2027" checked><span>2027</span></label></div></div>
+    <div class="field"><label for="monto">Monto que aparece en su comprobante</label><div class="input-prefix"><span>$</span><input class="input" id="monto" inputmode="decimal" value="1,200.00"></div></div>
+    <div class="field"><span class="lbl" id="met-l">Forma de pago</span>
+      <div class="seg" role="radiogroup" aria-labelledby="met-l"><label><input type="radio" name="metodo" checked><span>Transferencia</span></label><label><input type="radio" name="metodo"><span>Efectivo</span></label><label><input type="radio" name="metodo"><span>Otra</span></label></div></div>
+    <div class="field"><span class="lbl">Comprobante</span>
+      <label class="drop has-file"><span class="di"><i data-i="file" class="ico-sm"></i></span><span style="flex:1;min-width:0"><strong style="display:block">comprobante.pdf</strong><span class="small muted">PDF · 240 KB</span></span><span class="card-link">Cambiar</span><input type="file" class="sr-only" accept="image/jpeg,image/png,application/pdf"></label>
+      <span class="hint">JPG, PNG o PDF, hasta 10 MB.</span></div>
+    <div class="server-box" role="status"><i data-i="check" class="ico-sm"></i><span><span class="k">Cuota que confirma el servidor</span></span><span class="v">$1,200.00</span></div>
+  </form>
+  <div class="drawer-foot"><button class="btn btn-cta btn-lg btn-block" type="button">Enviar aviso de pago</button></div>
+</section>
+</template>
+<script src="assets/shell.js"></script>
+<script>
+if (new URLSearchParams(location.search).has('reportar')) {
+  document.body.insertAdjacentHTML('beforeend', document.getElementById('t-reportar').innerHTML);
+  for (const el of document.querySelectorAll('i[data-i]')) el.outerHTML = svg(el.dataset.i, el.className);
+  document.querySelector('[data-close]').href = 'cuotas.html' + q();
+}
+document.querySelector('[data-reportar]').href = 'cuotas.html' + q('&reportar=1');
+</script>
+</body>
+
+</html>

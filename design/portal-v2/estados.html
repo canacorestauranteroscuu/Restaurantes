@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071B33">
+<meta name="robots" content="noindex, nofollow">
+<title>Estados · Portal de socios — Sección Restauranteros</title>
+<link rel="stylesheet" href="assets/portal-v2.css">
+</head>
+<body class="app" data-page="inicio">
+<main class="main" id="contenido">
+<div class="wrap">
+  <!-- CARGA -->
+  <div data-estado="carga" aria-busy="true">
+    <p class="sr-only" role="status">Abriendo su sesión…</p>
+    <div class="sk" style="height:228px;border-radius:22px"></div>
+    <div class="grid-home">
+      <div class="card"><div class="sk" style="height:14px;width:45%"></div><div style="display:flex;gap:14px;align-items:center;margin-top:22px"><div class="sk" style="width:56px;height:56px;border-radius:50%"></div><div class="sk" style="height:30px;width:52%"></div></div><div class="sk" style="height:44px;margin-top:22px;border-radius:14px"></div></div>
+      <div class="card"><div class="sk" style="height:14px;width:60%"></div><div style="display:flex;gap:14px;margin-top:22px"><div class="sk" style="width:60px;height:64px;border-radius:14px"></div><div style="flex:1"><div class="sk" style="height:16px;width:70%"></div><div class="sk" style="height:12px;width:45%;margin-top:12px"></div><div class="sk" style="height:12px;width:52%;margin-top:8px"></div></div></div></div>
+      <div class="card"><div class="sk" style="height:14px;width:40%"></div><div class="sk" style="height:16px;width:80%;margin-top:22px"></div><div class="sk" style="height:12px;width:95%;margin-top:12px"></div><div class="sk" style="height:12px;width:70%;margin-top:8px"></div></div>
+    </div>
+  </div>
+  <!-- ERROR -->
+  <section class="card empty" data-estado="error" style="max-width:520px;margin:10vh auto 0">
+    <div class="ei" style="background:var(--danger-soft);color:var(--danger)"><i data-i="alert"></i></div>
+    <h1 class="et">No se pudo abrir el portal</h1>
+    <p>No pudimos cargar su información. Si ya envió un aviso o una decisión, no lo repita.</p>
+    <button class="btn btn-primary btn-lg" type="button" style="margin-top:20px"><i data-i="refresh" class="ico-sm"></i>Reintentar</button>
+  </section>
+  <!-- VACÍOS -->
+  <div data-estado="vacio" style="display:grid;gap:20px">
+    <section class="card empty">
+      <div class="ei"><i data-i="check"></i></div>
+      <h2 class="et">Todo al día</h2>
+      <p>No hay pagos por revisar. Le avisaremos aquí cuando llegue uno nuevo.</p>
+    </section>
+    <div class="grid-home" style="margin-top:0">
+      <section class="card empty" style="padding:28px 20px"><div class="ei"><i data-i="calendario"></i></div><h2 class="et" style="font-size:19px">Sin eventos próximos</h2><p class="small">La fecha de la junta mensual se anuncia aquí.</p></section>
+      <section class="card empty" style="padding:28px 20px"><div class="ei"><i data-i="megaphone"></i></div><h2 class="et" style="font-size:19px">Sin avisos nuevos</h2><p class="small">Cuando la Sección publique uno, aparece aquí.</p></section>
+      <section class="card empty" style="padding:28px 20px"><div class="ei"><i data-i="inbox"></i></div><h2 class="et" style="font-size:19px">Sin avisos de pago</h2><p class="small">Todavía no hay pagos reportados.</p></section>
+    </div>
+    <section class="card empty">
+      <div class="ei"><i data-i="store"></i></div>
+      <h2 class="et">Su cuenta aún no tiene restaurante</h2>
+      <p>La Sección hace ese vínculo al invitarlo. Si ya debería verlo, escríbanos.</p>
+    </section>
+  </div>
+</div>
+</main>
+<script>
+const est = new URLSearchParams(location.search).get('estado') || 'carga';
+for (const el of document.querySelectorAll('[data-estado]')) if (el.dataset.estado !== est) el.remove();
+</script>
+<script src="assets/shell.js"></script>
+</body>
+
+</html>
