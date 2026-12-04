@@ -1,7 +1,10 @@
 import { mapAuthError, mapRpcError } from './errors.mjs';
+import { normalizeEvento } from './eventos.mjs';
+
+export { normalizeEvento };
 import { validateMexicanMobile } from './phone.mjs';
 import { llevaMasDe24h } from './money.mjs';
-import { comprobantePath, validateAnio, validateCode, validateComprobante, validateEmail, validateFechaPago, validatePassword, parseMonto } from './validate.mjs';
+import { comprobantePath, validateAnio, validateCode, validateComprobante, validateEmail, validateFechaPago, validateMinutaUrl, validatePassword, parseMonto } from './validate.mjs';
 
 export const SIGNED_URL_SECONDS = 120;
 
@@ -97,7 +100,7 @@ export function createPortalApi(client, deps = {}) {
       if (!monto.ok) return fail(monto.error);
       const file = validateComprobante(input.file);
       if (!file.ok) return fail(file.error);
-      if (!input.socioId) return fail('Elija la ficha del restaurante.');
+      if (!input.socioId) return fail('Elige la ficha del restaurante.');
 
       const id = randomUUID();
       const fileId = randomUUID();
@@ -199,8 +202,10 @@ export function createPortalApi(client, deps = {}) {
         starts_at: input.inicio,
         ends_at: input.fin || null,
         location: input.lugar ? String(input.lugar).trim() : null,
-        minuta_url: input.minutaUrl ? String(input.minutaUrl).trim() : null,
       };
+      const minuta = validateMinutaUrl(input.minutaUrl);
+      if (!minuta.ok) return fail(minuta.error);
+      payload.minuta_url = minuta.value;
       if (!payload.title || !payload.starts_at) return fail('Escribe el título y la fecha del evento.');
       if (input.id) {
         const { error } = await client.from('eventos').update(payload).eq('id', input.id);
@@ -269,13 +274,10 @@ export function createPortalApi(client, deps = {}) {
         if (!checked.ok) return fail(checked.error);
         telefono = checked.e164;
       }
-      const { error } = await client
-        .from('socio_contactos')
-        .update({
-          ...(telefono != null ? { telefono } : {}),
-          ...(nombre ? { nombre } : {}),
-        })
-        .eq('auth_user_id', uid);
+      const { error } = await client.rpc('actualizar_mi_socio_contacto', {
+        p_nombre: nombre || null,
+        p_telefono: telefono,
+      });
       if (error) return fail(mapRpcError(error).message);
       return { ok: true };
     },
@@ -299,19 +301,6 @@ export function createPortalApi(client, deps = {}) {
       return { ok: true, data };
     },
   };
-
-  function normalizeEvento(row) {
-    return {
-      id: row.id,
-      titulo: row.title,
-      descripcion: row.description || '',
-      inicio: row.starts_at,
-      fin: row.ends_at || null,
-      lugar: row.location || '',
-      minutaUrl: row.minuta_url || '',
-      createdBy: row.created_by,
-    };
-  }
 
   async function loadHomeInner() {
       const userRes = await client.auth.getUser();
@@ -340,7 +329,7 @@ export function createPortalApi(client, deps = {}) {
       const cuotas = await rows(client.from('cuota_anual').select('anio, monto').order('anio'));
       const mesaDirectiva = roles.some((r) => r === 'tesorero' || r === 'presidente' || r === 'mesa_directiva');
       const staff = mesaDirectiva || roles.includes('admin_lectura');
-      const puedeAprobar = mesaDirectiva;
+      const puedeAprobar = roles.some((r) => r === 'tesorero' || r === 'presidente');
       let pendientes = [];
       if (staff) {
         const raw = await rows(

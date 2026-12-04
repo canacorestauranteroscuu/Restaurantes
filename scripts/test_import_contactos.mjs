@@ -6,6 +6,7 @@ import {
   normalizePhoneForImport,
   applyCapPerSocio,
   buildImportPlan,
+  maskEmail,
   slugifyNombre,
 } from './import_contactos_lib.mjs';
 
@@ -95,6 +96,27 @@ test('buildImportPlan insert update skip y avisos', () => {
   assert.ok(plan.warnings.some((w) => w.kind === 'missing_phone'));
   assert.ok(plan.warnings.some((w) => w.kind === 'invalid_email'));
   assert.ok(plan.warnings.some((w) => w.kind === 'unmatched_socio'));
+});
+
+test('no actualiza filas con usuario vinculado y enmascara PII en reporte', () => {
+  const socios = [{ id: SOCIO_A, nombre: 'Fonda', slug: 'fonda' }];
+  const existing = [{
+    socio_id: SOCIO_A,
+    posicion: 1,
+    nombre: 'Ana',
+    email: 'ana@example.test',
+    telefono: '+526141111111',
+    auth_user_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+  }];
+  const plan = buildImportPlan(
+    parseInputJson([{ socio_slug: 'fonda', posicion: 1, nombre: 'Nueva', email: 'ana@example.test' }]),
+    socios,
+    existing,
+  );
+  assert.equal(plan.updates.length, 0);
+  assert.equal(plan.skips.length, 1);
+  assert.equal(plan.skips[0].reason, 'vinculado');
+  assert.match(maskEmail('ana@example.test'), /\@example\.test$/);
 });
 
 test('slugifyNombre alinea por nombre', () => {

@@ -41,6 +41,14 @@ export function esMesaDirectiva(roles = []) {
   return roles.some((r) => MESA_DIRECTIVA_ROLES.includes(r));
 }
 
+export function esPresidente(roles = []) {
+  return roles.includes('presidente');
+}
+
+export function puedeCambiarRolesPortal(roles = []) {
+  return esPresidente(roles);
+}
+
 export function canEditEventos(roles) {
   return esMesaDirectiva(roles);
 }

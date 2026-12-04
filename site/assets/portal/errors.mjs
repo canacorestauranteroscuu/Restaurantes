@@ -53,6 +53,7 @@ const RPC_MAP = [
   ['renovacion no encontrada', 'No encontramos ese pago.'],
   ['no hay cuota_anual', 'No hay una cuota configurada para ese año.'],
   ['no autorizado', 'No tienes permiso para consultar esa ficha.'],
+  ['solo presidencia puede cambiar roles', 'Solo la presidencia puede cambiar roles del portal.'],
 ];
 
 export function mapRpcError(error) {

@@ -1,4 +1,4 @@
-/** Louie: activa → Pagado sin fecha; vencida / en_revision según spec; sin fila → Sin registro. */
+/** Louie: activa → Pagado sin fecha; vencida / en_revision según spec; sin fila → Por pagar. */
 
 function renovacionesDeAnio(renovaciones, socioId, anio) {
   return (renovaciones || []).filter((r) => r.socioId === socioId && Number(r.anio) === Number(anio));
@@ -16,7 +16,7 @@ export function estadoMembresiaAnio(state, socioId, anio) {
   if (row?.estado === 'activa') {
     return {
       word: 'Pagado',
-      sub: 'Membresía activa',
+      sub: '',
       chip: 'Activa',
       chipClass: 'chip-ok',
       kind: 'paid',
@@ -55,7 +55,7 @@ export function estadoMembresiaAnio(state, socioId, anio) {
   }
   if (!row) {
     return {
-      word: 'Sin registro',
+      word: 'Por pagar',
       sub: '',
       chip: '',
       chipClass: '',

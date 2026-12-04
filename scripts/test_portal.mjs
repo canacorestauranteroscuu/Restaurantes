@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createPortalApi, safeDownloadUrl, uploadOptions } from '../site/assets/portal/api.mjs';
+import { createPortalApi, normalizeEvento, safeDownloadUrl, uploadOptions } from '../site/assets/portal/api.mjs';
+import { formatoHoraEvento, tipoEventoDesdeHorario } from '../site/assets/portal/eventos.mjs';
 import { mapAuthError, mapRpcError, motivoNecesario } from '../site/assets/portal/errors.mjs';
 import { hoyChihuahua, montoEsperado, tipoMembresia } from '../site/assets/portal/money.mjs';
 import {
@@ -18,7 +19,7 @@ import {
   validatePassword,
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
-import { captureDecideDrafts, escapeHtml, renderPortal } from '../site/assets/portal/view.mjs';
+import { captureDecideDrafts, escapeHtml, renderPortal, textoEsperado } from '../site/assets/portal/view.mjs';
 import {
   estadoMembresiaAnio,
   historialRenovacionMeta,
@@ -387,9 +388,10 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
   assert.equal(escapeHtml(`<img src=x onerror=alert(1)>`), '&lt;img src=x onerror=alert(1)&gt;');
   const socio = renderPortal({
     screen: 'app',
+    route: { section: 'cuotas', sub: '', sheet: null },
     userEmail: 'socio@example.test',
     roles: ['socio'],
-    socios: [{ id: SOCIO, nombre: 'Fonda <Puente>', esSocioBase: false }],
+    socios: [{ id: SOCIO, nombre: 'Fonda <Puente>', esSocioBase: false, slug: 'fonda-puente' }],
     membresias: [{ socioId: SOCIO, anio: 2026, estado: 'activa' }],
     renovaciones: [{
       id: '1', socioId: SOCIO, anio: 2027, fecha: '2026-11-01', reportado: 100,
@@ -408,6 +410,7 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
 
   const propio = renderPortal({
     screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null },
     userEmail: 'tesorero@example.test',
     roles: ['tesorero'],
     socios: [{ id: SOCIO, nombre: 'Fonda del Puente', esSocioBase: true }],
@@ -431,6 +434,7 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
 
   const lectura = renderPortal({
     screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null },
     userEmail: 'lectura@example.test',
     roles: ['admin_lectura'],
     socios: [],
@@ -587,8 +591,40 @@ test('membresía activa muestra Pagado sin fecha en 2026', () => {
   assert.equal(hist.showFecha, false);
 });
 
-test('sin membresía muestra Sin registro y vencida usa su etiqueta', () => {
-  assert.equal(estadoMembresiaAnio({ membresias: [], renovaciones: [] }, SOCIO, 2027).word, 'Sin registro');
+test('normalizeEvento deriva hora y tipo desde ISO en Chihuahua', () => {
+  const junta = normalizeEvento({
+    id: 'e1',
+    title: 'Junta mensual',
+    description: '',
+    starts_at: '2026-12-11T15:00:00.000Z',
+    ends_at: '2026-12-11T16:30:00.000Z',
+    location: 'CANACO',
+    minuta_url: null,
+    created_by: 'u',
+  });
+  assert.equal(tipoEventoDesdeHorario(junta.inicio, junta.fin), 'Junta mensual');
+  assert.match(formatoHoraEvento(junta.inicio, junta.fin), /9:00/);
+  const convivio = normalizeEvento({
+    id: 'e2',
+    title: 'Cena',
+    description: '',
+    starts_at: '2026-12-18T01:30:00.000Z',
+    ends_at: null,
+    location: 'Sede',
+    minuta_url: null,
+    created_by: 'u',
+  });
+  assert.equal(convivio.tipo, 'Convivio');
+});
+
+test('textoEsperado en caja del servidor solo muestra monto', () => {
+  assert.equal(textoEsperado(null), 'Elige la fecha');
+  assert.match(textoEsperado({ monto: 1200 }), /1,?200/);
+  assert.equal(textoEsperado({ monto: null }), 'Consultando la cuota…');
+});
+
+test('sin membresía muestra Por pagar y vencida usa su etiqueta', () => {
+  assert.equal(estadoMembresiaAnio({ membresias: [], renovaciones: [] }, SOCIO, 2027).word, 'Por pagar');
   assert.equal(
     estadoMembresiaAnio({ membresias: [{ socioId: SOCIO, anio: 2026, estado: 'vencida' }], renovaciones: [] }, SOCIO, 2026).word,
     'Vencida',

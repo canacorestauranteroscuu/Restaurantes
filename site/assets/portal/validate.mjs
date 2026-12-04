@@ -86,6 +86,21 @@ export function validateComprobante(file) {
   return { ok: true, ext: ext === 'jpeg' ? 'jpg' : ext, contentType };
 }
 
+export function validateMinutaUrl(raw) {
+  if (raw == null || String(raw).trim() === '') return { ok: true, value: null };
+  const value = String(raw).trim();
+  if (!/^https:\/\//i.test(value)) {
+    return { ok: false, error: 'La minuta debe ser una URL que empiece con https://.' };
+  }
+  return { ok: true, value };
+}
+
+export function safeHttpsUrl(raw) {
+  const checked = validateMinutaUrl(raw);
+  if (!checked.ok || !checked.value) return '';
+  return checked.value;
+}
+
 export function validatePassword(raw) {
   const password = String(raw ?? '');
   const missing = [];

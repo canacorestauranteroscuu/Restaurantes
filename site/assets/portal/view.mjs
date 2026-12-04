@@ -12,6 +12,7 @@ import {
   DEFAULT_ROUTE,
 } from './routes.mjs';
 import { formatFecha, formatMxn, hoyChihuahua, anioSugerido, aniosPermitidos } from './money.mjs';
+import { safeHttpsUrl } from './validate.mjs';
 import {
   saludoChihuahua,
   logoUrl,
@@ -19,6 +20,7 @@ import {
   primarySocio,
   canEditEventos,
   canManageUsuarios,
+  puedeCambiarRolesPortal,
   contactoEstadoLabel,
   portalRolesList,
   portalTierFromRoles,
@@ -40,6 +42,35 @@ const METODO_LABEL = {
 };
 
 const MONTH_ABBR = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+const LOGIN_LOGO_SLUGS = [
+  'el-nortenito-chihuahua',
+  'tacotote',
+  'casa-cervecera-bolivar',
+  'steak-blvd',
+  'mama-carola',
+];
+
+function loginLogoRail(countLabel) {
+  const tiles = LOGIN_LOGO_SLUGS.map((slug, i) => {
+    const hide = i === 4 ? ' hide-m' : '';
+    return `<span class="tile tile--sm tile--float${hide}"><img src="${escapeHtml(logoUrl(slug))}" alt=""></span>`;
+  }).join('');
+  return `<div class="logo-rail" aria-label="Algunos restaurantes socios">${tiles}<span class="more">${escapeHtml(countLabel)}</span></div>`;
+}
+
+function loginArtPanel(countLabel) {
+  return `<section class="login-art" aria-hidden="false">
+      ${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-mesa-chihuahua-960.webp')}
+      <div class="top" style="display:flex;align-items:center;gap:10px"><span class="brand-mark">CANACO</span><span style="font-size:14px;font-weight:600">Sección Restauranteros · Chihuahua</span></div>
+      <div>
+        <h1 class="big">Tu portal de <em>socio</em>.</h1>
+        <p class="sub">Cuotas, calendario y avisos de la Sección, en un solo lugar.</p>
+        ${loginLogoRail(countLabel)}
+        <p class="ia">Fotografía ilustrativa generada con IA.</p>
+      </div>
+    </section>`;
+}
 
 export function captureDecideDrafts(root, previous = {}) {
   const next = { ...previous };
@@ -222,16 +253,21 @@ function shellTabbar(state, page) {
 }
 
 function renderLoading() {
-  return `<body class="app" data-page="inicio">
+  const skState = { screen: 'app', roles: [], socios: [], staff: false, userEmail: '', route: DEFAULT_ROUTE };
+  const page = 'inicio';
+  return `<body class="app is-loading" data-page="${page}">
+    ${shellSidebar(skState, page)}
+    ${shellTopbar(skState, page, true)}
     <main class="main" id="contenido"><div class="wrap" aria-busy="true">
       <p class="sr-only" role="status">Abriendo tu sesión…</p>
       <div class="sk" style="height:228px;border-radius:22px"></div>
       <div class="grid-home">
         <div class="card"><div class="sk" style="height:14px;width:45%"></div><div style="display:flex;gap:14px;align-items:center;margin-top:22px"><div class="sk" style="width:56px;height:56px;border-radius:50%"></div><div class="sk" style="height:30px;width:52%"></div></div><div class="sk" style="height:44px;margin-top:22px;border-radius:14px"></div></div>
         <div class="card"><div class="sk" style="height:14px;width:60%"></div><div style="display:flex;gap:14px;margin-top:22px"><div class="sk" style="width:60px;height:64px;border-radius:14px"></div><div style="flex:1"><div class="sk" style="height:16px;width:70%"></div><div class="sk" style="height:12px;width:45%;margin-top:12px"></div><div class="sk" style="height:12px;width:52%;margin-top:8px"></div></div></div></div>
-        <div class="card"><div class="sk" style="height:14px;width:40%"></div><div class="sk" style="height:16px;width:80%;margin-top:22px"></div><div class="sk" style="height:12px;width:95%;margin-top:12px"></div><div class="sk" style="height:12px;width:70%;margin-top:8px"></div></div>
       </div>
-    </div></main></body>`;
+    </div></main>
+    ${shellTabbar(skState, page)}
+  </body>`;
 }
 
 function renderLoadError(state) {
@@ -248,19 +284,7 @@ function renderLogin(state) {
   const count = Number(state.restaurantCount) || 0;
   const countLabel = count > 0 ? `${count} restaurantes socios` : 'Restaurantes socios';
   return `<body class="login-page"><div class="login">
-    <section class="login-art" aria-hidden="false">
-      ${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-mesa-chihuahua-960.webp')}
-      <div class="top" style="display:flex;align-items:center;gap:10px"><span class="brand-mark">CANACO</span><span style="font-size:14px;font-weight:600">Sección Restauranteros · Chihuahua</span></div>
-      <div>
-        <h1 class="big">Tu portal de <em>socio</em>.</h1>
-        <p class="sub">Cuotas, calendario y avisos de la Sección, en un solo lugar.</p>
-        <div class="logo-rail" aria-label="Algunos restaurantes socios">
-          <span class="tile tile--sm tile--float logo-tile--mono">SR</span>
-          <span class="more">${escapeHtml(countLabel)}</span>
-        </div>
-        <p class="ia">Fotografía ilustrativa generada con IA.</p>
-      </div>
-    </section>
+    ${loginArtPanel(countLabel)}
     <main class="login-pane">
       <div class="login-card enter">
         <p class="eyebrow">Acceso por invitación</p>
@@ -281,11 +305,15 @@ function renderLogin(state) {
 function renderCode(state) {
   const wait = state.secondsLeft > 0;
   const inviteOnly = state.codePrompt === 'invite';
+  const count = Number(state.restaurantCount) || 0;
+  const countLabel = count > 0 ? `${count} restaurantes socios` : 'Restaurantes socios';
   const title = inviteOnly ? 'Ingresa tu código' : 'Revisa tu correo';
   const intro = inviteOnly
     ? `Escribe el código de 6 dígitos del correo de invitación de la Sección para <strong>${escapeHtml(state.email)}</strong>.`
   : `Si ese correo está invitado, te enviamos un código de 6 dígitos a <strong>${escapeHtml(state.email)}</strong>. Revisa también el correo no deseado.`;
-  return `<body class="login-page"><div class="login login--code"><main class="login-pane" style="max-width:440px;margin:0 auto">
+  return `<body class="login-page"><div class="login login--code">
+    ${loginArtPanel(countLabel)}
+    <main class="login-pane">
     <div class="login-card enter">
       <button type="button" class="btn btn-text back-link" id="change-email" style="padding:0;margin-bottom:12px">${svg('chevronL', 'ico-xs')}Usar otro correo</button>
       <p class="eyebrow">Código de acceso</p>
@@ -293,8 +321,10 @@ function renderCode(state) {
       <p class="lead">${intro}</p>
       <form id="code-form" class="portal-form" novalidate>
         <label class="lbl" for="code" style="font-weight:600;font-size:14px;display:block;margin-bottom:6px">Código</label>
-        <div class="code-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-        <input id="code" name="code" class="sr-only" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" pattern="[0-9]{6}" required>
+        <div class="code-field">
+          <div class="code-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <input id="code" name="code" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" pattern="[0-9]{6}" required aria-label="Código de 6 dígitos">
+        </div>
         ${alertBox(state.error)}
         <button class="btn btn-cta btn-lg btn-block" type="submit" style="margin-top:16px"${state.busy ? ' disabled' : ''}>Entrar</button>
         <div class="resend"><button type="button" class="btn btn-text" id="resend" style="padding:0"${wait || state.busy ? ' disabled' : ''}>Reenviar código</button><span id="resend-left">${wait ? `Disponible en ${state.secondsLeft} s` : ''}</span></div>
@@ -308,7 +338,8 @@ function statusBig(est) {
     ? `<span class="ring"><svg class="ico check-draw" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>`
     : `<span class="ring">${est.kind === 'review' ? svg('clock') : ''}</span>`;
   const legacy = est.kind === 'paid' ? '<span class="sr-only">Al día</span>' : '';
-  return `${check}<div><div class="w">${escapeHtml(est.word)}</div>${est.sub ? `<div class="y">${escapeHtml(est.sub)}</div>` : ''}</div>${legacy}`;
+  const subInStamp = est.kind !== 'paid' && est.sub ? `<div class="y">${escapeHtml(est.sub)}</div>` : '';
+  return `${check}<div><div class="w">${escapeHtml(est.word)}</div>${subInStamp}</div>${legacy}`;
 }
 
 function yearCard(state, socioId, anio, index) {
@@ -317,9 +348,9 @@ function yearCard(state, socioId, anio, index) {
   const chip = est.chip
     ? `<span class="chip ${est.chipClass}"><span class="dot"></span>${escapeHtml(est.chip)}</span>`
     : '';
-  const note = est.sub
-    ? `<p class="note">${escapeHtml(est.sub)}</p>`
-    : (est.kind === 'paid' ? '<p class="note">Gracias por ser parte de la Sección este año.</p>' : '');
+  const note = est.kind === 'paid'
+    ? '<p class="note">Gracias por ser parte de la Sección este año.</p>'
+    : '';
   const cta = est.showReport
     ? `<a class="btn btn-cta btn-lg" href="#/cuotas/reportar" style="margin-top:14px">Reportar pago</a>`
     : '';
@@ -380,6 +411,42 @@ function selectAnio(fecha, anioSel) {
   return aniosPermitidos(fecha).map((n) => `<option value="${n}"${Number(anioSel) === n ? ' selected' : ''}>${n}</option>`).join('');
 }
 
+function activeNavSection(state, route) {
+  if (route.sheet === 'cuenta' && state.routeBeforeSheet) {
+    return parseHash(state.routeBeforeSheet).section || 'inicio';
+  }
+  return route.section || 'inicio';
+}
+
+function esperadoMontoLabel(state) {
+  if (state.esperadoMonto != null && state.esperadoMonto !== '') {
+    return formatMxn(state.esperadoMonto);
+  }
+  const hint = state.esperadoTexto;
+  if (hint) return hint;
+  return textoEsperado(null);
+}
+
+function portalChrome(state) {
+  let html = '';
+  if (state.toastMessage) {
+    html += `<div class="portal-toast" role="status" aria-live="polite">${escapeHtml(state.toastMessage)}</div>`;
+  }
+  if (state.confirm) {
+    const c = state.confirm;
+    html += `<div class="portal-confirm-scrim" data-confirm-cancel role="presentation"></div>
+    <section class="portal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-t">
+      <h2 id="confirm-t" class="dt">${escapeHtml(c.title || '¿Confirmas?')}</h2>
+      <p>${escapeHtml(c.message || '')}</p>
+      <div class="portal-confirm-actions">
+        <button type="button" class="btn btn-ghost" data-confirm-cancel>Cancelar</button>
+        <button type="button" class="btn btn-primary" data-confirm-ok>Confirmar</button>
+      </div>
+    </section>`;
+  }
+  return html;
+}
+
 function selectMetodo(metodo) {
   const m = metodo || 'transferencia';
   return `<option value="transferencia"${m === 'transferencia' ? ' selected' : ''}>Transferencia</option>
@@ -405,7 +472,7 @@ function renderPagoForm(state, { inline = false } = {}) {
   const metodoField = inline
     ? `<div class="field"><label for="metodo">Forma de pago</label><select class="input" id="metodo" name="metodo">${selectMetodo(metodo)}</select></div>`
     : `<div class="field"><span class="lbl" id="met-l">Forma de pago</span><div class="seg" role="radiogroup" aria-labelledby="met-l">${segMetodo(metodo)}</div></div>`;
-  const esperadoInner = escapeHtml(state.esperadoTexto || textoEsperado(null));
+  const esperadoInner = escapeHtml(esperadoMontoLabel(state));
   const busyLabel = state.busy ? 'Enviando…' : 'Enviar aviso de pago';
   return `<form id="pago-form" class="${inline ? 'portal-form' : 'drawer-body'}" novalidate>
     ${socioHead}
@@ -416,7 +483,7 @@ function renderPagoForm(state, { inline = false } = {}) {
     <div class="field"><label for="monto">Monto que aparece en tu comprobante</label><div class="input-prefix"><span>$</span><input class="input" id="monto" name="monto" inputmode="decimal" autocomplete="off" required placeholder="1200.00" value="${escapeHtml(state.monto || '')}"></div></div>
     ${metodoField}
     <div class="field"><span class="lbl">Comprobante</span>
-      <label class="drop"><span class="di">${svg('upload', 'ico-sm')}</span><span style="flex:1"><strong style="display:block">Elija un archivo</strong><span class="small muted">JPG, PNG o PDF, hasta 10 MB</span></span>
+      <label class="drop"><span class="di">${svg('upload', 'ico-sm')}</span><span style="flex:1"><strong style="display:block">Elige un archivo</strong><span class="small muted">JPG, PNG o PDF, hasta 10 MB</span></span>
       <input id="comprobante" name="comprobante" type="file" class="sr-only" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" required></label></div>
     <div class="server-box" role="status">${svg('check', 'ico-sm')}<span class="k">Cuota que confirma el servidor</span><p id="esperado" class="v">${esperadoInner}</p></div>
     ${alertBox(state.pagoError)}
@@ -516,7 +583,7 @@ function renderCuotasPage(state, { inlineForm = false } = {}) {
   const years = yearsForCuotas(state);
   const yearCards = years.map((y, i) => yearCard(state, socio.id, y, i + 1)).join('');
   return `<div class="wrap">
-    <header class="page-head enter"><div><p class="eyebrow">Membresía de la Sección</p><h1 class="title" tabindex="-1">Cuotas</h1><p class="lead">El estado de tu membresía y los avisos de pago que has enviado.${socio ? ` <span class="sr-only">${escapeHtml(socio.nombre)}</span>` : ''}</p>${socio && state.socios?.length === 1 ? `<p class="muted">${escapeHtml(socio.nombre)}</p>` : ''}</div>
+    <header class="page-head enter"><div><p class="eyebrow">Membresía de la Sección</p><h1 class="title" tabindex="-1">Cuotas</h1><p class="lead">El estado de tu membresía y los avisos de pago que has enviado.</p></div>
       ${inlineForm ? '' : `<a class="btn btn-cta btn-lg" href="#/cuotas/reportar">${svg('upload', 'ico-sm')}Reportar pago</a>`}
     </header>
     ${noticeBox(state.pagoNote)}
@@ -564,8 +631,9 @@ function calMonthGrid(year, month, eventos, hoyIso) {
 function renderEventoItem(ev, index, past = false) {
   const tipo = ev.tipo || 'Evento';
   const chipClass = tipo.toLowerCase().includes('convivio') ? 'chip-info' : 'chip-warn';
-  const minuta = past && ev.minutaUrl
-    ? `<a class="card-link" href="${escapeHtml(ev.minutaUrl)}">Minuta ${svg('arrow', 'ico-xs')}</a>`
+  const minutaHref = safeHttpsUrl(ev.minutaUrl);
+  const minuta = past && minutaHref
+    ? `<a class="card-link" href="${escapeHtml(minutaHref)}" rel="noopener noreferrer">Minuta ${svg('arrow', 'ico-xs')}</a>`
     : '';
   return `<article class="card enter" style="--i:${index}">
     ${ev.foto ? `<div class="ev-photo"><img src="${escapeHtml(ev.foto)}" alt=""></div>` : ''}
@@ -596,8 +664,14 @@ function renderCalendario(state) {
     ? `<section class="card enter" style="margin-top:20px"><p class="eyebrow">Mesa directiva</p><h2 class="card-title">Agregar o editar evento</h2>
       <form id="evento-form" class="portal-form" novalidate>
         <div class="field"><label for="evt-titulo">Título</label><input class="input" id="evt-titulo" name="titulo" required></div>
-        <div class="field"><label for="evt-inicio">Inicio</label><input class="input" id="evt-inicio" name="inicio" type="datetime-local" required></div>
-        <div class="field"><label for="evt-fin">Fin (opcional)</label><input class="input" id="evt-fin" name="fin" type="datetime-local"></div>
+        <div class="field-row">
+          <div class="field"><label for="evt-fecha">Fecha</label><input class="input" id="evt-fecha" name="fecha" type="date" required lang="es-MX"></div>
+          <div class="field"><label for="evt-hora">Hora de inicio</label><input class="input" id="evt-hora" name="hora" type="time" required></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="evt-fin-fecha">Fin (opcional)</label><input class="input" id="evt-fin-fecha" name="fin_fecha" type="date" lang="es-MX"></div>
+          <div class="field"><label for="evt-fin-hora">Hora de fin</label><input class="input" id="evt-fin-hora" name="fin_hora" type="time"></div>
+        </div>
         <div class="field"><label for="evt-lugar">Lugar</label><input class="input" id="evt-lugar" name="lugar"></div>
         <div class="field"><label for="evt-desc">Descripción</label><textarea class="input" id="evt-desc" name="descripcion" rows="2"></textarea></div>
         <div class="field"><label for="evt-minuta">Minuta (URL, eventos anteriores)</label><input class="input" id="evt-minuta" name="minuta_url" type="url" inputmode="url"></div>
@@ -656,25 +730,30 @@ function renderInformacion(state) {
     if (!dest && !ant.length) {
       main = `<section class="card empty" style="padding:28px 20px"><div class="ei">${svg('megaphone')}</div><h2 class="et" style="font-size:19px">Sin avisos nuevos</h2><p class="small">Cuando la Sección publique uno, aparece aquí.</p></section>`;
     } else {
+      const featImg = dest?.imagen || '/assets/fotos/restaurantera-equipo.webp';
       const feat = dest
-        ? `<article class="card feature enter">${dest.imagen ? `<div class="feat-photo"><img src="${escapeHtml(dest.imagen)}" alt=""><span class="feat-ia">Fotografía ilustrativa generada con IA.</span></div>` : ''}<h2>${escapeHtml(dest.titulo || '')}</h2><p>${escapeHtml(dest.cuerpo || '')}</p></article>`
+        ? `<article class="card feature enter"><div class="fp"><img src="${escapeHtml(featImg)}" alt=""><span class="ai">Foto ilustrativa con IA</span></div><div class="fb">
+          ${dest.nuevo ? `<div class="row-split"><span class="chip chip-warn"><span class="dot"></span>Nuevo</span>${dest.fecha ? `<span class="small muted">${escapeHtml(dest.fecha)}</span>` : ''}</div>` : ''}
+          <h2 class="ft">${escapeHtml(dest.titulo || '')}</h2><p>${escapeHtml(dest.cuerpo || '')}</p></div></article>`
         : '';
       const older = ant.map((a) => `<li><strong>${escapeHtml(a.titulo || '')}</strong><span class="muted small">${escapeHtml(a.fecha || '')}</span><p>${escapeHtml(a.cuerpo || '')}</p></li>`).join('');
       main = `${feat}${older ? `<ul class="history">${older}</ul>` : ''}`;
     }
   }
   const docs = (info.documentos || []).map((d) => `<li><a href="${escapeHtml(d.url || '#')}">${escapeHtml(d.titulo || d.title || 'Documento')}</a></li>`).join('');
-  const wa = info.whatsapp
-    ? `<a class="btn btn-ghost btn-block" href="https://wa.me/${escapeHtml(String(info.whatsapp).replace(/\D/g, ''))}">${svg('wa', 'ico-sm')}¿Dudas? WhatsApp</a>`
-    : '<p class="small muted">WhatsApp de la Sección por confirmar.</p>';
+  const waBlock = info.whatsapp
+    ? `<section class="card wa-card enter" aria-labelledby="h-wa"><h2 class="card-title" id="h-wa" style="color:rgba(255,255,255,.72)">¿Dudas?</h2>
+        <p>Escribe a la Sección por WhatsApp. Te respondemos en horario de oficina.</p>
+        <a class="btn btn-block" style="background:#fff;color:var(--ink)" href="https://wa.me/${escapeHtml(String(info.whatsapp).replace(/\D/g, ''))}">${svg('wa', 'ico-sm')}Escribir por WhatsApp</a></section>`
+    : '<section class="card enter"><p class="small muted">WhatsApp de la Sección por confirmar.</p></section>';
   return `<div class="wrap">
     <header class="page-head enter"><div><p class="eyebrow">Recursos de la Sección</p><h1 class="title" tabindex="-1">Información</h1></div>${tabNav}</header>
     <div class="info-layout">
       <div class="info-main">${main}</div>
-      <aside class="info-side card enter">
-        <h2 class="card-title">${svg('file', 'ico-sm')}Documentos</h2>
-        ${docs ? `<ul class="doc-list">${docs}</ul>` : '<p class="small muted">Sin documentos publicados.</p>'}
-        ${wa}
+      <aside class="info-side">
+        <section class="card enter"><h2 class="card-title">${svg('file', 'ico-sm')}Documentos</h2>
+        ${docs ? `<ul class="doc-list">${docs}</ul>` : '<p class="small muted">Sin documentos publicados.</p>'}</section>
+        ${waBlock}
       </aside>
     </div>
   </div>`;
@@ -757,7 +836,7 @@ function renderRevision(state) {
     const diff = montoDiff(p);
     return `<button type="button" class="q-item${sel ? ' is-sel' : ''}" role="listitem" data-queue-id="${escapeHtml(p.id)}" style="--o:${i + 1}"${sel ? ' aria-current="true"' : ''}>
       ${tileMarkup({ slug: p.slug, nombre: p.socioNombre, size: 'tile--sm' })}
-      <div><div class="qn">${escapeHtml(p.socioNombre)}</div><div class="qm">Membresía ${p.anio} · ${escapeHtml(formatFecha(p.fecha))}</div></div>
+      <div><div class="qn">${escapeHtml(p.socioNombre)}</div><div class="qm text-nowrap">Membresía ${p.anio} · ${escapeHtml(formatFecha(p.fecha))}</div></div>
       <div class="qa">
         ${diff ? '<span class="chip chip-danger">No coincide</span>' : ''}
         ${p.horas24 ? `<span class="chip chip-warn">${svg('clock', 'ico-xs')}+24 h</span>` : ''}
@@ -792,6 +871,10 @@ function renderPortalRoleSelect(contact, state) {
     return `<span class="chip chip-plain" title="Este rol se asigna por administración">${escapeHtml(label)}</span>`;
   }
   const tier = portalTierFromRoles(roles);
+  if (!puedeCambiarRolesPortal(state.roles || [])) {
+    const label = tier === 'mesa_directiva' ? 'Mesa directiva' : 'Socio';
+    return `<span class="chip chip-plain" title="Solo la presidencia puede cambiar este rol">${escapeHtml(label)}</span>`;
+  }
   const disabled = uid === state.userId || state.busy;
   return `<label class="portal-role-field">
     <span class="sl">Rol en el portal</span>
@@ -805,7 +888,7 @@ function renderPortalRoleSelect(contact, state) {
 function renderAdminContactoRow(c, sid, state) {
   const estado = contactoEstadoLabel(c.estado);
   const chipClass = c.estado === 'activo' ? 'chip-ok' : c.estado === 'invitado' ? 'chip-warn' : 'chip-plain';
-  const faltaTel = !c.telefono ? `<span class="chip chip-warn">Falta teléfono</span>` : '';
+  const faltaTel = !c.telefono ? `<span class="muted small warn-text">Falta teléfono</span>` : '';
   const canInvite = c.estado === 'sin_invitar' && c.telefono && c.email;
   const inviteBtn = canInvite
     ? `<button type="button" class="btn btn-ghost" data-invite-contacto="${escapeHtml(c.contacto_id)}">Invitar</button>`
@@ -835,7 +918,7 @@ function renderPhoneRowAdmin(u) {
   const wa = waMeUrl(e164);
   const display = e164 ? formatPhoneDisplay(e164) : '';
   if (!e164) {
-    return `<span class="chip chip-warn">Sin teléfono</span>`;
+    return `<span class="muted small warn-text">Falta teléfono</span>`;
   }
   return `<span class="phone-admin">
     <span class="sv">${escapeHtml(display)}</span>
@@ -923,18 +1006,20 @@ function renderCuentaSheet(state) {
       <div class="set-group">
         <div class="set-row"><span class="si">${svg('mail', 'ico-sm')}</span><div><div class="sl">Correo</div><div class="sv">${escapeHtml(state.userEmail || '')}</div><p class="hint">Para cambiarlo, escribe a la Sección.</p></div></div>
         ${phoneFieldMarkup({ telefono, open: state.phoneOpen })}
-        <details class="set-row">
-          <summary><span class="si">${svg('lock', 'ico-sm')}</span><div><div class="sl">Contraseña · opcional</div><div class="sv">Entra con el código del correo</div></div></summary>
+        <div class="set-row${state.passwordOpen ? ' is-open' : ''}">
+          <span class="si">${svg('lock', 'ico-sm')}</span>
+          <div><div class="sl">Contraseña · opcional</div><div class="sv">Entra con el código del correo</div></div>
+          <button type="button" class="act btn-text" data-toggle-password aria-expanded="${state.passwordOpen ? 'true' : 'false'}">${state.passwordOpen ? 'Cerrar' : 'Cambiar'} ${svg('chevron', 'ico-xs')}</button>
           <div class="expand">
             <p class="small">Si quieres, puedes agregar una contraseña: mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.</p>
             <form id="password-form" class="portal-form" novalidate>
               <label for="password">Nueva contraseña</label>
               <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
-              <p id="password-msg" class="notice" role="status"></p>
+              <p id="password-msg" class="small muted" role="status"></p>
               <button class="btn btn-ghost" type="submit">Guardar contraseña</button>
             </form>
           </div>
-        </details>
+        </div>
       </div>
       ${usersBlock}
       ${adminList}
@@ -984,18 +1069,20 @@ function renderLegacyApp(state) {
 
 function renderApp(state) {
   const route = routeOf(state) || DEFAULT_ROUTE;
-  const page = route.sheet === 'cuenta' ? (state.route?.section || 'inicio') : route.section;
+  const page = route.section || 'inicio';
+  const navPage = activeNavSection(state, route);
   const overHero = page === 'inicio' && !route.sheet;
   const sheets = [];
   if (route.sheet === 'reportar' && showSocio(state)) sheets.push(renderReportarSheet(state));
   if (route.sheet === 'cuenta') sheets.push(renderCuentaSheet(state));
   return `<body class="app" data-page="${escapeHtml(page)}"${overHero ? ' data-topbar="over"' : ''}>
-    ${shellSidebar(state, page)}
-    ${shellTopbar(state, page, overHero)}
+    ${shellSidebar(state, navPage)}
+    ${shellTopbar(state, navPage, overHero)}
     <main class="main" id="contenido">${renderMainSection(state, route)}</main>
-    ${shellTabbar(state, page)}
+    ${shellTabbar(state, navPage)}
     ${sheets.join('')}
     ${renderPhoneGate(state)}
+    ${portalChrome(state)}
   </body>`;
 }
 
@@ -1009,12 +1096,8 @@ export function renderPortal(state) {
 }
 
 export function textoEsperado(preview) {
-  if (!preview) return 'Elija la fecha para consultar la cuota.';
+  if (!preview) return 'Elige la fecha';
   if (preview.error) return preview.error;
   if (preview.monto == null) return 'Consultando la cuota…';
-  let text = `Cuota que confirma el servidor: ${formatMxn(preview.monto)}.`;
-  if (preview.local != null && Number(preview.local) !== Number(preview.monto)) {
-    text += ' Usamos la cifra del servidor.';
-  }
-  return text;
+  return formatMxn(preview.monto);
 }

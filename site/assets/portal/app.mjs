@@ -9,6 +9,8 @@ import { parseHash, normalizeRoute, hashFor } from './routes.mjs';
 import { canManageUsuarios } from './helpers.mjs';
 import { hasStoredPhone, validateMexicanMobile } from './phone.mjs';
 
+document.documentElement.classList.add('js');
+
 const root = document.getElementById('portal-root');
 const hoy = () => hoyChihuahua();
 
@@ -39,6 +41,9 @@ const state = {
   phoneOpen: false,
   phoneGate: false,
   phoneGateError: '',
+  toastMessage: '',
+  confirm: null,
+  esperadoMonto: null,
 };
 
 let timer = null;
@@ -67,6 +72,26 @@ function syncRouteFromHash() {
   const tab = parsed.section === 'informacion' ? (parsed.sub || 'avisos') : state.infoTab;
   if (['avisos', 'requisitos', 'proveedores'].includes(tab)) state.infoTab = tab;
   if (parsed.query.get('ver') === 'anteriores') state.calView = 'anteriores';
+}
+
+let toastTimer = null;
+
+function showToast(message) {
+  state.toastMessage = message;
+  paint();
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    state.toastMessage = '';
+    toastTimer = null;
+    paint();
+  }, 3200);
+}
+
+function askConfirm({ title, message }) {
+  return new Promise((resolve) => {
+    state.confirm = { title, message, resolve };
+    paint();
+  });
 }
 
 function paint() {
@@ -106,6 +131,9 @@ function syncCodeCells() {
     if (submit) submit.disabled = state.busy || v.length < 6;
   };
   input.addEventListener('input', render);
+  const field = wrap.closest('.code-field');
+  field?.addEventListener('click', () => input.focus());
+  if (state.screen === 'code') input.focus();
   render();
 }
 
@@ -143,6 +171,33 @@ async function loadRestaurantCount() {
   } catch {
     state.restaurantCount = null;
   }
+  if (state.screen === 'login' || state.screen === 'code' || state.screen === 'loading') paint();
+}
+
+function combineEventoIso(fecha, hora) {
+  if (!fecha || !hora) return '';
+  const d = new Date(`${fecha}T${hora}:00`);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+}
+
+function splitEventoIso(iso) {
+  if (!iso) return { fecha: '', hora: '' };
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { fecha: '', hora: '' };
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Chihuahua',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t) => parts.find((p) => p.type === t)?.value || '';
+  return {
+    fecha: `${get('year')}-${get('month')}-${get('day')}`,
+    hora: `${get('hour')}:${get('minute')}`,
+  };
 }
 
 async function loadExtras() {
@@ -202,7 +257,8 @@ function applyHome(data) {
     pagoNote: state.pagoNote || '',
     adminError: '',
     adminNote: '',
-    esperadoTexto: 'Elige la fecha para consultar la cuota.',
+    esperadoTexto: 'Elige la fecha',
+    esperadoMonto: null,
   });
   state.route = normalizeRoute(parseHash(location.hash), state);
   paint();
@@ -265,7 +321,7 @@ async function boot() {
   state.screen = 'loading';
   state.busy = true;
   state.error = '';
-  loadRestaurantCount();
+  await loadRestaurantCount();
   paint();
   try {
     const deep = parseCodeDeepLink(new URLSearchParams(window.location.search));
@@ -308,13 +364,21 @@ async function refreshPreview() {
   const socioId = formValue('socio') || document.getElementById('socio')?.value;
   const slot = document.getElementById('esperado');
   if (!fecha || !anio || !socioId || !slot) return;
-  slot.textContent = 'Consultando la cuota…';
+  state.esperadoMonto = null;
+  state.esperadoTexto = 'Consultando la cuota…';
+  slot.textContent = state.esperadoTexto;
   const local = localMonto(socioId, fecha, anio);
   const preview = await api.previewMonto(socioId, fecha, anio);
   if (!document.getElementById('esperado')) return;
-  document.getElementById('esperado').textContent = textoEsperado(
-    preview.ok ? { monto: preview.monto, local } : { error: preview.message }
-  );
+  if (preview.ok) {
+    state.esperadoMonto = preview.monto;
+    state.esperadoTexto = '';
+    slot.textContent = textoEsperado({ monto: preview.monto, local });
+  } else {
+    state.esperadoMonto = null;
+    state.esperadoTexto = preview.message;
+    slot.textContent = preview.message;
+  }
 }
 
 function syncAnioOptions() {
@@ -466,7 +530,7 @@ root.addEventListener('submit', async (event) => {
       state.phoneGateError = '';
     } else {
       state.phoneOpen = false;
-      state.cuentaNote = 'Teléfono actualizado.';
+      showToast('Teléfono actualizado.');
     }
     paint();
     return;
@@ -476,12 +540,16 @@ root.addEventListener('submit', async (event) => {
     state.eventosError = '';
     paint();
     const data = new FormData(form);
+    const inicio = combineEventoIso(data.get('fecha'), data.get('hora'));
+    const finFecha = data.get('fin_fecha');
+    const finHora = data.get('fin_hora');
+    const fin = finFecha && finHora ? combineEventoIso(finFecha, finHora) : null;
     const result = await api.saveEvento({
       id: form.dataset.id || '',
       titulo: data.get('titulo'),
       descripcion: data.get('descripcion'),
-      inicio: data.get('inicio'),
-      fin: data.get('fin') || null,
+      inicio,
+      fin,
       lugar: data.get('lugar'),
       minutaUrl: data.get('minuta_url'),
     });
@@ -570,7 +638,11 @@ root.addEventListener('change', async (event) => {
   const tier = select.value;
   if (tier === prev) return;
   const label = tier === 'mesa_directiva' ? 'Mesa directiva' : 'Socio';
-  if (!window.confirm(`¿Cambiar el rol en el portal a «${label}»?`)) {
+  const ok = await askConfirm({
+    title: 'Cambiar rol',
+    message: `¿Cambiar el rol en el portal a «${label}»?`,
+  });
+  if (!ok) {
     select.value = prev;
     return;
   }
@@ -591,8 +663,7 @@ root.addEventListener('change', async (event) => {
   }
   select.dataset.tierCurrent = tier;
   await loadExtras();
-  state.cuentaNote = `Rol actualizado a ${label}.`;
-  paint();
+  showToast(`Rol actualizado a ${label}.`);
 });
 
 root.addEventListener('click', async (event) => {
@@ -670,8 +741,22 @@ root.addEventListener('click', async (event) => {
     paint();
     return;
   }
-  if (btn.dataset.togglePassword != null) {
-    state.passwordOpen = !state.passwordOpen;
+  if (btn.dataset.togglePassword != null || btn.dataset.confirmCancel != null) {
+    if (btn.dataset.confirmCancel != null && state.confirm) {
+      state.confirm.resolve(false);
+      state.confirm = null;
+      paint();
+      return;
+    }
+    if (btn.dataset.togglePassword != null) {
+      state.passwordOpen = !state.passwordOpen;
+      paint();
+      return;
+    }
+  }
+  if (btn.dataset.confirmOk != null && state.confirm) {
+    state.confirm.resolve(true);
+    state.confirm = null;
     paint();
     return;
   }
@@ -681,7 +766,8 @@ root.addEventListener('click', async (event) => {
     return;
   }
   if (btn.dataset.deleteEvento) {
-    if (!window.confirm('¿Eliminar este evento?')) return;
+    const okDel = await askConfirm({ title: 'Eliminar evento', message: '¿Eliminar este evento?' });
+    if (!okDel) return;
     state.busy = true;
     paint();
     const result = await api.deleteEvento(btn.dataset.deleteEvento);
@@ -703,8 +789,12 @@ root.addEventListener('click', async (event) => {
       form.dataset.id = ev.id;
       form.querySelector('[name="titulo"]').value = ev.titulo;
       form.querySelector('[name="descripcion"]').value = ev.descripcion || '';
-      form.querySelector('[name="inicio"]').value = ev.inicio?.slice(0, 16) || '';
-      form.querySelector('[name="fin"]').value = ev.fin?.slice(0, 16) || '';
+      const start = splitEventoIso(ev.inicio);
+      const end = splitEventoIso(ev.fin);
+      form.querySelector('[name="fecha"]').value = start.fecha;
+      form.querySelector('[name="hora"]').value = start.hora;
+      form.querySelector('[name="fin_fecha"]').value = end.fecha;
+      form.querySelector('[name="fin_hora"]').value = end.hora;
       form.querySelector('[name="lugar"]').value = ev.lugar || '';
       form.querySelector('[name="minuta_url"]').value = ev.minutaUrl || '';
     }
@@ -712,7 +802,11 @@ root.addEventListener('click', async (event) => {
   }
   if (btn.dataset.inviteContacto) {
     state.cuentaError = '';
-    if (!window.confirm('¿Enviar invitación a este contacto del roster?')) return;
+    const okInv = await askConfirm({
+      title: 'Enviar invitación',
+      message: '¿Enviar invitación a este contacto del roster?',
+    });
+    if (!okInv) return;
     state.busy = true;
     paint();
     const result = await api.portalUsuarioAction({
@@ -726,13 +820,16 @@ root.addEventListener('click', async (event) => {
       return;
     }
     await loadExtras();
-    state.cuentaNote = 'Invitación enviada.';
-    paint();
+    showToast('Invitación enviada.');
     return;
   }
   if (btn.dataset.removeUsuario) {
   const [socioId, userId] = btn.dataset.removeUsuario.split('|');
-    if (!window.confirm('¿Quitar este usuario del restaurante?')) return;
+    const okRem = await askConfirm({
+      title: 'Quitar usuario',
+      message: '¿Quitar este usuario del restaurante?',
+    });
+    if (!okRem) return;
     const result = await api.portalUsuarioAction({ action: 'remove', socio_id: socioId, user_id: userId });
     if (!result.ok) {
       state.cuentaError = result.message;
@@ -740,8 +837,7 @@ root.addEventListener('click', async (event) => {
       return;
     }
     await loadExtras();
-    state.cuentaNote = 'Usuario desvinculado.';
-    paint();
+    showToast('Usuario desvinculado.');
     return;
   }
   if (btn.id === 'have-code') {
