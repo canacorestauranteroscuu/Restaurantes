@@ -160,7 +160,7 @@ async function installApi(page) {
     }
     if (path.includes('/rest/v1/socio_contactos')) {
       if (req.method() === 'GET') {
-        return json(route, { nombre: 'Socio prueba', telefono: '+526141234567' });
+        return json(route, [{ nombre: 'Socio prueba', telefono: '+526141234567' }]);
       }
       if (req.method() === 'PATCH' || req.method() === 'POST') {
         return json(route, {});

@@ -27,7 +27,7 @@ SELECT
   ranked.socio_id,
   ranked.posicion::smallint,
   coalesce(nullif(trim(pp.nombre), ''), split_part(u.email::text, '@', 1), ''),
-  lower(trim(u.email::text))::citext,
+  lower(trim(u.email::text))::extensions.citext,
   CASE
     WHEN pp.telefono ~ '^\+52[1-9][0-9]{9}$' THEN pp.telefono
     ELSE NULL
