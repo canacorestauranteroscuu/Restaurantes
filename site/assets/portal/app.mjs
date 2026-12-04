@@ -321,11 +321,11 @@ async function boot() {
   state.screen = 'loading';
   state.busy = true;
   state.error = '';
+  const deep = parseCodeDeepLink(new URLSearchParams(window.location.search));
+  if (deep.strip) stripCodeDeepLinkFromHistory();
   await loadRestaurantCount();
   paint();
   try {
-    const deep = parseCodeDeepLink(new URLSearchParams(window.location.search));
-    if (deep.strip) stripCodeDeepLinkFromHistory();
     const { data } = await client.auth.getSession();
     if (!data?.session) {
       if (applyInviteCodeDeepLink(deep)) return;

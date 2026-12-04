@@ -5,7 +5,7 @@ CREATE TABLE public.socio_contactos (
   socio_id uuid NOT NULL REFERENCES public.socios (id) ON DELETE CASCADE,
   posicion smallint NOT NULL CHECK (posicion IN (1, 2)),
   nombre text NOT NULL DEFAULT '',
-  email citext NOT NULL,
+  email extensions.citext NOT NULL,
   telefono text,
   auth_user_id uuid UNIQUE REFERENCES auth.users (id) ON DELETE SET NULL,
   invited_at timestamptz,
