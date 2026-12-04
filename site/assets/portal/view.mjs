@@ -52,7 +52,10 @@ export function renderLogin(state) {
       <label for="email">Correo</label>
       <input id="email" name="email" type="email" autocomplete="username" inputmode="email" required value="${escapeHtml(state.email || '')}">
       ${alert(state.error)}
-      <button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>Enviar código</button>
+      <div class="portal-actions">
+        <button class="btn btn-primary" type="submit" ${state.busy ? 'disabled' : ''}>Enviar código</button>
+        <button type="button" class="btn btn-ghost" id="have-code" ${state.busy ? 'disabled' : ''}>Ya tengo un código</button>
+      </div>
     </form>
   </section>`;
 }
