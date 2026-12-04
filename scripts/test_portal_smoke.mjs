@@ -19,6 +19,44 @@ const siteRoot = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const shotDir = process.env.PORTAL_SHOT_DIR || '/tmp/portal-shots';
 mkdirSync(shotDir, { recursive: true });
 
+const headerRules = (() => {
+  const rules = [];
+  let current = null;
+  for (const line of readFileSync(join(siteRoot, '_headers'), 'utf8').split('\n')) {
+    const t = line.trimEnd();
+    if (!t.trim()) continue;
+    if (/^\S/.test(t) && !t.startsWith(' ')) {
+      current = { pattern: t.trim(), headers: {} };
+      rules.push(current);
+      continue;
+    }
+    const idx = t.indexOf(':');
+    if (current && idx > 0) {
+      current.headers[t.slice(0, idx).trim().toLowerCase()] = t.slice(idx + 1).trim();
+    }
+  }
+  return rules;
+})();
+
+function pathMatchesHeader(urlPath, pattern) {
+  if (pattern === '/*') return true;
+  if (pattern.endsWith('/*')) {
+    const prefix = pattern.slice(0, -1);
+    return urlPath === prefix || urlPath.startsWith(prefix);
+  }
+  return urlPath === pattern;
+}
+
+function responseHeadersFor(urlPath) {
+  const merged = {};
+  for (const rule of headerRules) {
+    if (pathMatchesHeader(urlPath, rule.pattern)) {
+      Object.assign(merged, rule.headers);
+    }
+  }
+  return merged;
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -65,7 +103,11 @@ const server = createServer((req, res) => {
   try {
     const body = readFileSync(file);
     if (!statSync(file).isFile()) throw new Error('dir');
-    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    const extra = responseHeadersFor(url.pathname.endsWith('/') ? url.pathname : `${url.pathname}`);
+    res.writeHead(200, {
+      'content-type': MIME[extname(file)] || 'application/octet-stream',
+      ...extra,
+    });
     res.end(body);
   } catch {
     res.writeHead(404);
@@ -298,9 +340,22 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   page.on('pageerror', (err) => seen.push(`PAGE ${err.message}`));
   await installApi(page);
 
+  const portalHeaders = responseHeadersFor('/portal/');
+  const cspPortal = portalHeaders['content-security-policy'] || '';
+  assert.match(cspPortal, /script-src 'self'/);
+  assert.doesNotMatch(cspPortal, /script-src[^;]*unsafe-inline/);
+  const rootHeaders = responseHeadersFor('/');
+  assert.match(rootHeaders['content-security-policy'] || '', /script-src 'self' 'unsafe-inline'/);
+
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  await page.locator('header.site-header').waitFor();
+  await page.locator('footer.site-footer').waitFor();
   await page.getByRole('link', { name: 'Socios' }).first().waitFor();
   assert.equal(await page.locator('#spinBtn').count(), 1);
+
+  await page.goto(`${base}/restauranteros/`, { waitUntil: 'domcontentloaded' });
+  await page.locator('header.site-header').waitFor();
+  await page.locator('footer.site-footer').waitFor();
 
   await page.goto(
     `${base}/portal/?paso=codigo&email=${encodeURIComponent('invitado@example.test')}`,

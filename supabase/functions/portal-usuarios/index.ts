@@ -234,13 +234,19 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
   }
 
   const invitedId = inviteData.user.id;
+  let userCreatedByInvite = true;
+
+  const rollbackInviteUser = async () => {
+    if (!userCreatedByInvite) return;
+    await deleteAuthUser(admin, invitedId);
+  };
 
   const { error: roleError } = await admin.from("usuario_roles").upsert(
     { user_id: invitedId, rol: "socio" },
     { onConflict: "user_id,rol", ignoreDuplicates: true },
   );
   if (roleError) {
-    await deleteAuthUser(admin, invitedId);
+    await rollbackInviteUser();
     console.error("invite_role_failed", invitedId, roleError.message);
     return json({ error: "No se pudo asignar el rol de socio" }, 500, origin);
   }
@@ -251,7 +257,7 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
   });
   if (cuentaError) {
     await admin.from("usuario_roles").delete().eq("user_id", invitedId);
-    await deleteAuthUser(admin, invitedId);
+    await rollbackInviteUser();
     if (cuentaError.message.includes("maximo 2 cuentas")) {
       return json({ error: "Este restaurante ya tiene el máximo de 2 usuarios" }, 409, origin);
     }
@@ -271,7 +277,7 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
   if (contactoLinkError) {
     await admin.from("cuentas_socio").delete().eq("socio_id", socioId).eq("user_id", invitedId);
     await admin.from("usuario_roles").delete().eq("user_id", invitedId);
-    await deleteAuthUser(admin, invitedId);
+    await rollbackInviteUser();
     console.error("invite_contacto_link_failed", invitedId, contactoLinkError.message);
     return json({ error: "No se pudo vincular el contacto del roster" }, 500, origin);
   }

@@ -29,17 +29,20 @@ CREATE TEMP TABLE _appsec_view_allowlist (
 );
 
 INSERT INTO _appsec_view_allowlist (view_name, reason) VALUES
-  ('renovaciones_pendientes_24h', 'security_invoker; hereda RLS de renovaciones');
+  (
+    'renovaciones_pendientes_24h',
+    'security_invoker=true; authz: pendientes vía RLS en renovaciones/socios'
+  );
 
 INSERT INTO _appsec_definer_function_allowlist (func_signature, reason) VALUES
-  ('public.aprobar_renovacion(uuid, date, numeric, text)', 'decisión tesorería'),
-  ('public.rechazar_renovacion(uuid, text)', 'decisión tesorería'),
-  ('public.calcular_monto_esperado(uuid, date, integer)', 'preview cuota'),
-  ('public.listar_usuarios_restaurante(p_socio_id uuid)', 'roster portal'),
-  ('public.listar_restaurantes_con_usuarios()', 'roster mesa directiva'),
-  ('public.contacto_estado(timestamptz, uuid, timestamptz)', 'estado contacto'),
-  ('public.cambiar_rol_portal_usuario(p_user_id uuid, p_tier text)', 'cambio tier portal'),
-  ('public.actualizar_mi_socio_contacto(p_nombre text, p_telefono text)', 'perfil propio');
+  ('public.aprobar_renovacion(uuid, date, numeric, text)', 'authz: private.puede_aprobar()'),
+  ('public.rechazar_renovacion(uuid, text)', 'authz: private.puede_aprobar()'),
+  ('public.calcular_monto_esperado(uuid, date, integer)', 'authz: socio o mesa vía cuentas_socio'),
+  ('public.listar_usuarios_restaurante(p_socio_id uuid)', 'authz: socio del restaurante o mesa directiva'),
+  ('public.listar_restaurantes_con_usuarios()', 'authz: private.es_mesa_directiva()'),
+  ('public.contacto_estado(timestamptz, uuid, timestamptz)', 'estado derivado; sin datos sensibles'),
+  ('public.cambiar_rol_portal_usuario(p_user_id uuid, p_tier text)', 'authz: private.has_rol(presidente) en función'),
+  ('public.actualizar_mi_socio_contacto(p_nombre text, p_telefono text)', 'authz: auth_user_id = auth.uid() en función');
 
 -- Example (do not enable without reviewer approval):
 -- INSERT INTO _appsec_function_allowlist (func_signature, reason)

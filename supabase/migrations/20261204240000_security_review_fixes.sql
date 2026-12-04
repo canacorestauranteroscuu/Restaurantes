@@ -45,8 +45,8 @@ FOR SELECT TO authenticated
 USING ((SELECT private.es_mesa_directiva()));
 
 REVOKE ALL ON TABLE public.portal_cambios_rol FROM PUBLIC, anon;
-GRANT SELECT ON public.portal_cambios_rol TO authenticated;
-REVOKE TRUNCATE ON TABLE public.portal_cambios_rol FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.portal_cambios_rol FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.portal_cambios_rol TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.portal_tier_de_usuario(p_user_id uuid)
 RETURNS text
@@ -268,8 +268,12 @@ ALTER TABLE public.eventos
 
 ALTER TABLE public.eventos
   ADD CONSTRAINT eventos_minuta_url_https_chk CHECK (
-    minuta_url IS NULL OR minuta_url ~ '^https://'
+    minuta_url IS NULL OR minuta_url ~* '^https://'
   );
+
+DROP POLICY IF EXISTS socio_contactos_insert_staff ON public.socio_contactos;
+DROP POLICY IF EXISTS socio_contactos_update_staff ON public.socio_contactos;
+DROP POLICY IF EXISTS socio_contactos_delete_staff ON public.socio_contactos;
 
 ALTER TABLE public.eventos
   ALTER COLUMN created_by SET DEFAULT auth.uid();

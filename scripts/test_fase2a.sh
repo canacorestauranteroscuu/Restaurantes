@@ -114,20 +114,32 @@ if [[ -f "$ROOT/supabase/tests/security_rls_guard.sql" ]]; then
     cat /tmp/appsec_neg.out >&2
     exit 1
   fi
-  for neg in security_rls_guard_neg_b.sql security_rls_guard_neg_c.sql; do
+  for neg in \
+    security_rls_guard_neg_b.sql \
+    security_rls_guard_neg_c.sql \
+    security_rls_guard_neg_d.sql \
+    security_rls_guard_neg_e.sql \
+    security_rls_guard_neg_f.sql \
+    security_rls_guard_neg_g.sql \
+    security_rls_guard_neg_h.sql \
+    security_rls_guard_neg_i.sql \
+    security_rls_guard_neg_j.sql; do
     if [[ -f "$ROOT/supabase/tests/$neg" ]]; then
       set +e
       (cd "$ROOT/supabase/tests" && "${PSQL[@]}" -f "$neg") >"/tmp/appsec_${neg}.out" 2>&1
       neg_status=$?
       set -e
-      case "$neg" in
-        security_rls_guard_neg_b.sql)
-          run_psql -c "DROP TABLE IF EXISTS public.zz_appsec_guard_neg_b;"
-          ;;
-        security_rls_guard_neg_c.sql)
-          run_psql -c "DROP FUNCTION IF EXISTS public.zz_appsec_guard_fn();"
-          ;;
-      esac
+      run_psql -c "
+        DROP VIEW IF EXISTS public.zz_appsec_neg_e CASCADE;
+        DROP VIEW IF EXISTS public.zz_appsec_neg_j CASCADE;
+        DROP TABLE IF EXISTS public.zz_appsec_guard_neg_b;
+        DROP TABLE IF EXISTS public.zz_appsec_neg_d;
+        DROP TABLE IF EXISTS public.zz_appsec_neg_f;
+        DROP TABLE IF EXISTS public.zz_appsec_neg_h;
+        DROP TABLE IF EXISTS public.zz_appsec_neg_i;
+        DROP FUNCTION IF EXISTS public.zz_appsec_guard_fn();
+        DROP FUNCTION IF EXISTS public.zz_appsec_neg_g();
+      " >/dev/null
       if [[ "$neg_status" -eq 0 ]]; then
         echo "AppSec negative test failed: $neg should not pass" >&2
         cat "/tmp/appsec_${neg}.out" >&2

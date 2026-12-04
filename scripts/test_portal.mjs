@@ -736,6 +736,25 @@ test('el repo no guarda la service role ni abre otros origenes', () => {
   const headers = readFileSync(join(root, 'site/_headers'), 'utf8');
   assert.match(headers, /connect-src 'self' https:\/\/lynbusuqmexsehpvaqev\.supabase\.co wss:\/\/lynbusuqmexsehpvaqev\.supabase\.co/);
   assert.doesNotMatch(headers, /\*\.supabase\.co/);
+  function headerBlock(pathKey) {
+    const lines = headers.split('\n');
+    let capture = false;
+    const out = [];
+    for (const line of lines) {
+      if (line.trim() === pathKey) {
+        capture = true;
+        continue;
+      }
+      if (capture && /^\S/.test(line)) break;
+      if (capture) out.push(line);
+    }
+    return out.join('\n');
+  }
+  const siteBlock = headerBlock('/*');
+  const portalBlock = headerBlock('/portal/*');
+  assert.match(siteBlock, /script-src 'self' 'unsafe-inline'/);
+  assert.match(portalBlock, /script-src 'self';/);
+  assert.doesNotMatch(portalBlock, /script-src 'self' 'unsafe-inline'/);
   const layout = readFileSync(join(root, 'site/assets/layout.js'), 'utf8');
   assert.match(layout, /href: '\/portal\/', label: 'Socios'/);
   const vendor = readFileSync(join(root, 'site/assets/vendor/supabase.js'));

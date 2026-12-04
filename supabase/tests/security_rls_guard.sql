@@ -194,6 +194,67 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- (h) Table privileges granted to PUBLIC on public tables.
+  FOR r IN
+    SELECT c.relname AS name
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r', 'p')
+      AND (
+        has_table_privilege('public', c.oid, 'SELECT')
+        OR has_table_privilege('public', c.oid, 'INSERT')
+        OR has_table_privilege('public', c.oid, 'UPDATE')
+        OR has_table_privilege('public', c.oid, 'DELETE')
+      )
+    ORDER BY 1
+  LOOP
+    lines := array_append(lines, format('[grant TO PUBLIC] public.%I', r.name));
+  END LOOP;
+
+  -- (i) MAINTAIN / REFERENCES / TRIGGER to anon or authenticated.
+  FOR r IN
+    SELECT c.relname AS name
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r', 'p')
+      AND (
+        has_table_privilege('anon', c.oid, 'MAINTAIN')
+        OR has_table_privilege('authenticated', c.oid, 'MAINTAIN')
+        OR has_table_privilege('anon', c.oid, 'REFERENCES')
+        OR has_table_privilege('authenticated', c.oid, 'REFERENCES')
+        OR has_table_privilege('anon', c.oid, 'TRIGGER')
+        OR has_table_privilege('authenticated', c.oid, 'TRIGGER')
+      )
+    ORDER BY 1
+  LOOP
+    lines := array_append(lines, format('[MAINTAIN/REFERENCES/TRIGGER grant] public.%I', r.name));
+  END LOOP;
+
+  -- (j) Views/matviews with grants but without security_invoker=true.
+  FOR r IN
+    SELECT c.relname AS name, c.relkind
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('v', 'm')
+      AND (
+        has_table_privilege('anon', c.oid, 'SELECT')
+        OR has_table_privilege('authenticated', c.oid, 'SELECT')
+      )
+      AND (
+        c.reloptions IS NULL
+        OR NOT (c.reloptions @> ARRAY['security_invoker=true'])
+      )
+    ORDER BY 1
+  LOOP
+    lines := array_append(
+      lines,
+      format('[view without security_invoker] public.%I (%s)', r.name, r.relkind)
+    );
+  END LOOP;
+
   IF array_length(lines, 1) IS NOT NULL THEN
     RAISE EXCEPTION E'AppSec public schema guard failed:\n%', array_to_string(lines, E'\n');
   END IF;
