@@ -62,10 +62,10 @@ BEGIN
     )
     SELECT g.relname, coalesce(p.n, 0) AS policy_count, g.grantees
     FROM grants g
-    WHERE coalesce(array_length(g.grantees, 1), 0) > 0
     LEFT JOIN pol p ON p.relname = g.relname
     LEFT JOIN _appsec_table_allowlist a ON a.table_name = g.relname
-    WHERE coalesce(p.n, 0) = 0
+    WHERE coalesce(array_length(g.grantees, 1), 0) > 0
+      AND coalesce(p.n, 0) = 0
       AND a.table_name IS NULL
     ORDER BY g.relname
   LOOP
