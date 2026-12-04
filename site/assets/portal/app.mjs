@@ -56,7 +56,7 @@ const client = globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHAB
 
 const api = createPortalApi(client, { allowedOrigin: new URL(SUPABASE_URL).origin });
 
-const LOAD_ERROR = 'No pudimos cargar su información. Si ya envió un aviso o una decisión, no lo repita.';
+const LOAD_ERROR = 'No pudimos cargar tu información. Si ya enviaste un aviso o una decisión, no lo repitas.';
 
 function syncRouteFromHash() {
   const parsed = parseHash(location.hash);
@@ -202,7 +202,7 @@ function applyHome(data) {
     pagoNote: state.pagoNote || '',
     adminError: '',
     adminNote: '',
-    esperadoTexto: 'Elija la fecha para consultar la cuota.',
+    esperadoTexto: 'Elige la fecha para consultar la cuota.',
   });
   state.route = normalizeRoute(parseHash(location.hash), state);
   paint();
@@ -278,7 +278,7 @@ async function boot() {
     }
     await reloadHome();
   } catch {
-    showLoadError('No pudimos abrir su sesión. Intente de nuevo.');
+    showLoadError('No pudimos abrir tu sesión. Intenta de nuevo.');
   } finally {
     state.busy = false;
     if (state.screen !== 'app') paint();
@@ -418,7 +418,7 @@ root.addEventListener('submit', async (event) => {
       }
       const opened = await reloadHome();
       if (opened) {
-        state.pagoNote = 'Recibimos su aviso. Queda pendiente hasta que la Sección lo revise.';
+        state.pagoNote = 'Recibimos tu aviso. Queda pendiente hasta que la Sección lo revise.';
         location.hash = '#/cuotas';
         state.route = normalizeRoute(parseHash(location.hash), state);
       }
@@ -631,7 +631,7 @@ root.addEventListener('click', async (event) => {
       }
       window.open(result.url, '_blank', 'noopener');
     } catch {
-      state.adminError = 'No pudimos preparar la descarga. Intente de nuevo.';
+      state.adminError = 'No pudimos preparar la descarga. Intenta de nuevo.';
       paint();
     } finally {
       if (btn.isConnected) btn.disabled = false;

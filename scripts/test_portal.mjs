@@ -127,7 +127,7 @@ test('los errores de acceso no dicen si el correo existe', () => {
   assert.match(mapAuthError({ code: 'otp_expired', message: 'Token has expired or is invalid' }, 'verify'), /venció/);
   assert.match(mapAuthError({ message: 'Token is invalid' }, 'verify'), /no coincide/);
   assert.match(mapAuthError({ message: 'weak password' }, 'password'), /10 caracteres/);
-  assert.match(mapAuthError({ message: 'network down' }, 'send'), /Intente de nuevo/);
+  assert.match(mapAuthError({ message: 'network down' }, 'send'), /Intenta de nuevo/);
 });
 
 test('los errores del RPC se traducen y el motivo sale cuando el servidor lo pide', () => {
@@ -150,7 +150,7 @@ test('los errores del RPC se traducen y el motivo sale cuando el servidor lo pid
     assert.match(mapped.message, pattern, message);
     assert.equal(mapped.needsMotivo, needsMotivo, message);
   }
-  assert.match(mapRpcError({ message: 'unexpected' }).message, /Intente de nuevo/);
+  assert.match(mapRpcError({ message: 'unexpected' }).message, /Intenta de nuevo/);
   assert.equal(motivoNecesario({ reportado: 100, esperado: 1200, fechaOriginal: '2026-11-01', fechaNueva: '2026-11-01' }), true);
   assert.equal(motivoNecesario({
     reportado: 1200,
@@ -443,17 +443,17 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
       esperadoServidor: 1200, comprobanteUrl: '',
     }],
   });
-  assert.match(lectura, /Puede consultar la cola/);
+  assert.match(lectura, /Puedes consultar la cola/);
   assert.doesNotMatch(lectura, /value="aprobar"/);
   assert.match(renderPortal({ screen: 'login' }), /Enviar código/);
   assert.match(renderPortal({ screen: 'login' }), /Ya tengo un código/);
   assert.match(renderPortal({ screen: 'code', email: 'a@example.test', secondsLeft: 30 }), /Reenviar código/);
   assert.match(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /correo de invitación/);
-  assert.doesNotMatch(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /le enviamos un código/);
-  const fallo = renderPortal({ screen: 'load-error', error: 'No pudimos cargar su información.', busy: false });
+  assert.doesNotMatch(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /te enviamos un código/);
+  const fallo = renderPortal({ screen: 'load-error', error: 'No pudimos cargar tu información.', busy: false });
   assert.match(fallo, /Reintentar/);
-  assert.match(fallo, /No pudimos cargar su información/);
-  assert.doesNotMatch(fallo, /Abriendo su sesión/);
+  assert.match(fallo, /No pudimos cargar tu información/);
+  assert.doesNotMatch(fallo, /Abriendo tu sesión/);
   assert.doesNotMatch(fallo, /disabled/);
 });
 

@@ -37,7 +37,7 @@ function parseMexicanMobile(raw: string): { ok: true; e164: string } | { ok: fal
     return { ok: false, error: "El celular debe tener 10 dígitos (sin clave de país)." };
   }
   if (!/^[1-9]\d{9}$/.test(d)) {
-    return { ok: false, error: "Escriba un celular válido de 10 dígitos." };
+    return { ok: false, error: "Escribe un celular válido de 10 dígitos." };
   }
   return { ok: true, e164: `+52${d}` };
 }
@@ -98,7 +98,7 @@ async function requireMesaDirectiva(
     .eq("user_id", userData.user.id);
 
   if (rolesError) {
-    return json({ error: "No se pudo verificar su rol" }, 500, origin);
+    return json({ error: "No se pudo verificar tu rol" }, 500, origin);
   }
   const esMesa = (roles ?? []).some((r) => MESA_DIRECTIVA_ROLES.has(r.rol));
   if (!esMesa) {
@@ -120,7 +120,7 @@ async function handleChangeRole(
     return json({ error: "Faltan el usuario o el rol destino" }, 400, origin);
   }
   if (userId === actorId) {
-    return json({ error: "No puede cambiar su propio rol" }, 400, origin);
+    return json({ error: "No puedes cambiar tu propio rol" }, 400, origin);
   }
 
   const admin = adminClient();
@@ -141,11 +141,11 @@ async function handleChangeRole(
   });
   if (rpcError) {
     const msg = rpcError.message.includes("solo mesa directiva")
-      ? "No tiene permiso para cambiar roles"
+      ? "No tienes permiso para cambiar roles"
       : rpcError.message.includes("al menos un presidente")
         ? "Debe quedar al menos una persona con rol de Presidencia"
         : rpcError.message.includes("su propio rol")
-          ? "No puede cambiar su propio rol"
+          ? "No puedes cambiar tu propio rol"
           : "No se pudo actualizar el rol";
     return json({ error: msg }, 400, origin);
   }
@@ -189,7 +189,7 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     return json({ error: "El correo del roster no es válido" }, 400, origin);
   }
   if (!telefonoStored) {
-    return json({ error: "Agregue el teléfono en el roster antes de invitar" }, 400, origin);
+    return json({ error: "Agrega el teléfono en el roster antes de invitar" }, 400, origin);
   }
   const phone = parseMexicanMobile(telefonoStored);
   if (!phone.ok) {

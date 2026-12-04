@@ -104,12 +104,12 @@ if (document.body.classList.contains('app')) {
 // 3) hoja de cuenta (engrane)
 function cuentaSheet() {
   const dos = `
-    <div class="set-row"><span class="avatar" style="background:#0B4A85">S</span><div><div class="sv">socio@ejemplo.com</div><div class="sl">Usted</div></div></div>
+    <div class="set-row"><span class="avatar" style="background:#0B4A85">S</span><div><div class="sv">socio@ejemplo.com</div><div class="sl">Tú</div></div></div>
     <div class="set-row"><span class="avatar" style="background:#C4622D">G</span><div><div class="sv">gerencia@ejemplo.com</div><div class="sl">Segundo usuario</div></div></div>`;
   return `<div class="scrim anim"></div>
   <section class="drawer anim" role="dialog" aria-modal="true" aria-labelledby="cuenta-t">
     <div class="grabber"></div>
-    <div class="drawer-head"><h2 class="dt" id="cuenta-t">Su cuenta</h2><a class="icon-btn" href="${location.pathname.split('/').pop()}${q()}" aria-label="Cerrar">${svg('close')}</a></div>
+    <div class="drawer-head"><h2 class="dt" id="cuenta-t">Tu cuenta</h2><a class="icon-btn" href="${location.pathname.split('/').pop()}${q()}" aria-label="Cerrar">${svg('close')}</a></div>
     <div class="drawer-body">
       <div class="acct-id"><span class="tile tile--md"><img src="${RESTAURANTE.logo}" alt=""></span><div><div class="n">${RESTAURANTE.nombre}</div><div class="e">${R.chip}</div></div></div>
       <p class="set-group-title">Datos de acceso</p>

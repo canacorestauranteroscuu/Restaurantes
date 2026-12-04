@@ -31,7 +31,7 @@ import {
 } from './phone.mjs';
 
 const LOAD_ERROR_FALLBACK =
-  'No pudimos cargar su información. Si ya envió un aviso o una decisión, no lo repita.';
+  'No pudimos cargar tu información. Si ya enviaste un aviso o una decisión, no lo repitas.';
 
 const METODO_LABEL = {
   transferencia: 'Transferencia',
@@ -224,7 +224,7 @@ function shellTabbar(state, page) {
 function renderLoading() {
   return `<body class="app" data-page="inicio">
     <main class="main" id="contenido"><div class="wrap" aria-busy="true">
-      <p class="sr-only" role="status">Abriendo su sesión…</p>
+      <p class="sr-only" role="status">Abriendo tu sesión…</p>
       <div class="sk" style="height:228px;border-radius:22px"></div>
       <div class="grid-home">
         <div class="card"><div class="sk" style="height:14px;width:45%"></div><div style="display:flex;gap:14px;align-items:center;margin-top:22px"><div class="sk" style="width:56px;height:56px;border-radius:50%"></div><div class="sk" style="height:30px;width:52%"></div></div><div class="sk" style="height:44px;margin-top:22px;border-radius:14px"></div></div>
@@ -252,7 +252,7 @@ function renderLogin(state) {
       ${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-mesa-chihuahua-960.webp')}
       <div class="top" style="display:flex;align-items:center;gap:10px"><span class="brand-mark">CANACO</span><span style="font-size:14px;font-weight:600">Sección Restauranteros · Chihuahua</span></div>
       <div>
-        <h1 class="big">Su portal de <em>socio</em>.</h1>
+        <h1 class="big">Tu portal de <em>socio</em>.</h1>
         <p class="sub">Cuotas, calendario y avisos de la Sección, en un solo lugar.</p>
         <div class="logo-rail" aria-label="Algunos restaurantes socios">
           <span class="tile tile--sm tile--float logo-tile--mono">SR</span>
@@ -264,15 +264,15 @@ function renderLogin(state) {
     <main class="login-pane">
       <div class="login-card enter">
         <p class="eyebrow">Acceso por invitación</p>
-        <h2 class="title">Entre a su portal</h2>
-        <p class="lead">Escriba el correo con el que lo invitó la Sección y le enviaremos un código de 6 dígitos.</p>
+        <h2 class="title">Entra a tu portal</h2>
+        <p class="lead">Escribe el correo con el que te invitó la Sección y te enviaremos un código de 6 dígitos.</p>
         <form id="login-form" class="portal-form" novalidate>
           <div class="field"><label for="email">Correo</label><input class="input" id="email" name="email" type="email" autocomplete="username" inputmode="email" required value="${escapeHtml(state.email || '')}"></div>
           ${alertBox(state.error)}
           <button class="btn btn-cta btn-lg btn-block" type="submit"${state.busy ? ' disabled' : ''}>Enviar código</button>
           <button type="button" class="btn btn-text btn-block" id="have-code" style="margin-top:6px"${state.busy ? ' disabled' : ''}>Ya tengo un código</button>
         </form>
-        <p class="login-foot">¿Aún no es socio? <a href="https://sercanaco.com/restaurantes/">Conozca la Sección</a></p>
+        <p class="login-foot">¿Aún no eres socio? <a href="https://sercanaco.com/restaurantes/">Conoce la Sección</a></p>
       </div>
     </main>
   </div></body>`;
@@ -281,10 +281,10 @@ function renderLogin(state) {
 function renderCode(state) {
   const wait = state.secondsLeft > 0;
   const inviteOnly = state.codePrompt === 'invite';
-  const title = inviteOnly ? 'Ingrese su código' : 'Revise su correo';
+  const title = inviteOnly ? 'Ingresa tu código' : 'Revisa tu correo';
   const intro = inviteOnly
-    ? `Escriba el código de 6 dígitos del correo de invitación de la Sección para <strong>${escapeHtml(state.email)}</strong>.`
-  : `Si ese correo está invitado, le enviamos un código de 6 dígitos a <strong>${escapeHtml(state.email)}</strong>. Revise también el correo no deseado.`;
+    ? `Escribe el código de 6 dígitos del correo de invitación de la Sección para <strong>${escapeHtml(state.email)}</strong>.`
+  : `Si ese correo está invitado, te enviamos un código de 6 dígitos a <strong>${escapeHtml(state.email)}</strong>. Revisa también el correo no deseado.`;
   return `<body class="login-page"><div class="login login--code"><main class="login-pane" style="max-width:440px;margin:0 auto">
     <div class="login-card enter">
       <button type="button" class="btn btn-text back-link" id="change-email" style="padding:0;margin-bottom:12px">${svg('chevronL', 'ico-xs')}Usar otro correo</button>
@@ -398,7 +398,7 @@ function renderPagoForm(state, { inline = false } = {}) {
     ? `<div class="field"><label for="socio">Restaurante</label><select class="input" id="socio" name="socio">${state.socios.map((s) => `<option value="${escapeHtml(s.id)}"${s.id === selectedSocio ? ' selected' : ''}>${escapeHtml(s.nombre)}</option>`).join('')}</select></div>`
     : `<input type="hidden" id="socio" name="socio" value="${escapeHtml(selectedSocio)}">`;
   const socio = state.socios.find((s) => s.id === selectedSocio);
-  const socioHead = inline ? '' : (socio ? `<div class="rep-id">${tileMarkup({ slug: socio.slug, nombre: socio.nombre, size: 'tile--sm', version: socio.logoVersion })}<div><p class="ri-n">${escapeHtml(socio.nombre)}</p><p class="ri-s">Indique la fecha real del pago y el monto de su comprobante.</p></div></div>` : '');
+  const socioHead = inline ? '' : (socio ? `<div class="rep-id">${tileMarkup({ slug: socio.slug, nombre: socio.nombre, size: 'tile--sm', version: socio.logoVersion })}<div><p class="ri-n">${escapeHtml(socio.nombre)}</p><p class="ri-s">Indica la fecha real del pago y el monto de tu comprobante.</p></div></div>` : '');
   const anioField = inline
     ? `<div class="field"><label for="anio">Año de la membresía</label><select class="input" id="anio" name="anio">${selectAnio(fecha, anio)}</select></div>`
     : `<div class="field"><span class="lbl" id="anio-l">Año de la membresía</span><div class="seg" role="radiogroup" aria-labelledby="anio-l">${segAnio(fecha, anio)}</div></div>`;
@@ -413,7 +413,7 @@ function renderPagoForm(state, { inline = false } = {}) {
     ${socio?.esSocioBase ? '<p class="notice">Socio base: la cuota del año es completa.</p>' : ''}
     <div class="field"><label for="fecha">Fecha del pago</label><input class="input" id="fecha" name="fecha" type="date" required min="2026-01-01" max="${escapeHtml(hoy)}" value="${escapeHtml(fecha)}"></div>
     ${anioField}
-    <div class="field"><label for="monto">Monto que aparece en su comprobante</label><div class="input-prefix"><span>$</span><input class="input" id="monto" name="monto" inputmode="decimal" autocomplete="off" required placeholder="1200.00" value="${escapeHtml(state.monto || '')}"></div></div>
+    <div class="field"><label for="monto">Monto que aparece en tu comprobante</label><div class="input-prefix"><span>$</span><input class="input" id="monto" name="monto" inputmode="decimal" autocomplete="off" required placeholder="1200.00" value="${escapeHtml(state.monto || '')}"></div></div>
     ${metodoField}
     <div class="field"><span class="lbl">Comprobante</span>
       <label class="drop"><span class="di">${svg('upload', 'ico-sm')}</span><span style="flex:1"><strong style="display:block">Elija un archivo</strong><span class="small muted">JPG, PNG o PDF, hasta 10 MB</span></span>
@@ -483,15 +483,15 @@ function renderInicio(state) {
   const fichaCard = showMembresia && socio?.slug
     ? `<section class="card enter ficha-card" style="--i:4" aria-labelledby="h-fi"><div class="ficha-row">
       ${tileMarkup({ slug: socio.slug, nombre: socio.nombre, size: 'tile--md', version: socio.logoVersion })}
-      <div><h2 class="ft" id="h-fi">Su ficha en el directorio</h2><p class="fs">Así lo encuentran los clientes en sercanaco.com y en la Ruleta del sabor.</p></div>
+      <div><h2 class="ft" id="h-fi">Tu ficha en el directorio</h2><p class="fs">Así te encuentran los clientes en sercanaco.com y en la Ruleta del sabor.</p></div>
       <a class="btn btn-ghost" href="/restaurantes/#r-${escapeHtml(socio.slug)}">Ver mi ficha ${svg('ext', 'ico-sm')}</a>
     </div></section>`
     : '';
   const noRole = !showSocio(state) && !state.staff
-    ? `<section class="card empty enter"><p>Su usuario todavía no tiene un rol. Pida a la Sección que lo asigne.</p></section>`
+    ? `<section class="card empty enter"><p>Tu usuario todavía no tiene un rol. Pide a la Sección que te lo asigne.</p></section>`
     : '';
   const noRest = showSocio(state) && !(state.socios || []).length
-    ? `<section class="card empty enter"><div class="ei">${svg('store')}</div><h2 class="et">Su cuenta aún no tiene restaurante</h2><p>La Sección hace ese vínculo al invitarlo. Si ya debería verlo, escríbanos.</p></section>`
+    ? `<section class="card empty enter"><div class="ei">${svg('store')}</div><h2 class="et">Tu cuenta aún no tiene restaurante</h2><p>La Sección hace ese vínculo al invitarte. Si ya deberías verlo, escríbenos.</p></section>`
     : '';
   return `<div class="wrap">
     <section class="hero enter" aria-label="Bienvenida">${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-tacos-movil.webp')}
@@ -508,22 +508,22 @@ function renderInicio(state) {
 function renderCuotasPage(state, { inlineForm = false } = {}) {
   const socio = socioPrincipal(state);
   if (!showSocio(state)) {
-    return `<div class="wrap"><section class="card empty"><p>Su cuenta aún no tiene restaurante · La Sección hace ese vínculo al invitarlo…</p></section></div>`;
+    return `<div class="wrap"><section class="card empty"><p>Tu cuenta aún no tiene restaurante · La Sección hace ese vínculo al invitarte…</p></section></div>`;
   }
   if (!(state.socios || []).length) {
-    return `<div class="wrap"><section class="card empty"><div class="ei">${svg('store')}</div><h2 class="et">Su cuenta aún no tiene restaurante</h2><p>La Sección hace ese vínculo al invitarlo. Si ya debería verlo, escríbanos.</p></section></div>`;
+    return `<div class="wrap"><section class="card empty"><div class="ei">${svg('store')}</div><h2 class="et">Tu cuenta aún no tiene restaurante</h2><p>La Sección hace ese vínculo al invitarte. Si ya deberías verlo, escríbenos.</p></section></div>`;
   }
   const years = yearsForCuotas(state);
   const yearCards = years.map((y, i) => yearCard(state, socio.id, y, i + 1)).join('');
   return `<div class="wrap">
-    <header class="page-head enter"><div><p class="eyebrow">Membresía de la Sección</p><h1 class="title" tabindex="-1">Cuotas</h1><p class="lead">El estado de su membresía y los avisos de pago que ha enviado.${socio ? ` <span class="sr-only">${escapeHtml(socio.nombre)}</span>` : ''}</p>${socio && state.socios?.length === 1 ? `<p class="muted">${escapeHtml(socio.nombre)}</p>` : ''}</div>
+    <header class="page-head enter"><div><p class="eyebrow">Membresía de la Sección</p><h1 class="title" tabindex="-1">Cuotas</h1><p class="lead">El estado de tu membresía y los avisos de pago que has enviado.${socio ? ` <span class="sr-only">${escapeHtml(socio.nombre)}</span>` : ''}</p>${socio && state.socios?.length === 1 ? `<p class="muted">${escapeHtml(socio.nombre)}</p>` : ''}</div>
       ${inlineForm ? '' : `<a class="btn btn-cta btn-lg" href="#/cuotas/reportar">${svg('upload', 'ico-sm')}Reportar pago</a>`}
     </header>
     ${noticeBox(state.pagoNote)}
     ${alertBox(inlineForm ? '' : state.pagoError)}
     <div class="years">${yearCards}</div>
     ${historialCuotas(state)}
-    ${inlineForm ? `<section class="card enter" style="margin-top:20px"><h2 class="card-title">Reportar pago</h2><p>Indique la fecha real del pago y el monto de su comprobante. La cuota la confirma el servidor; si no coincide, la Sección anota el motivo al aprobar.</p>${renderPagoForm(state, { inline: true })}</section>` : ''}
+    ${inlineForm ? `<section class="card enter" style="margin-top:20px"><h2 class="card-title">Reportar pago</h2><p>Indica la fecha real del pago y el monto de tu comprobante. La cuota la confirma el servidor; si no coincide, la Sección anota el motivo al aprobar.</p>${renderPagoForm(state, { inline: true })}</section>` : ''}
   </div>`;
 }
 
@@ -695,10 +695,10 @@ function renderRevisionDetail(p, state, lectura) {
     ? `<button type="button" class="file-btn" data-comprobante-path="${escapeHtml(p.path)}"><span class="fi">${svg('file', 'ico-sm')}</span><span style="flex:1"><strong style="display:block">Comprobante</strong><span class="small muted">Descargar comprobante · enlace que vence en 2 minutos</span></span>${svg('download', 'ico-sm')}</button>`
     : '<p class="small muted">Sin archivo de comprobante.</p>';
   const propio = p.esPropio
-    ? `<div class="lock">${svg('lock', 'ico-sm')}Usted es socio de esta ficha. No puede aprobar ni rechazar este pago; corresponde al otro firmante.</div>`
+    ? `<div class="lock">${svg('lock', 'ico-sm')}Eres socio de esta ficha. No puedes aprobar ni rechazar este pago; corresponde al otro firmante.</div>`
     : '';
   const consultaLock = lectura
-    ? `<div class="lock">${svg('lock', 'ico-sm')}Su usuario puede consultar, no aprobar.</div>`
+    ? `<div class="lock">${svg('lock', 'ico-sm')}Tu cuenta solo puede consultar, no aprobar.</div>`
     : '';
   const motivoObl = diff ? `<span class="chip chip-danger" style="height:22px;margin-left:6px">Obligatorio: el monto no coincide</span>` : '';
   const acciones = (!lectura && !p.esPropio)
@@ -739,8 +739,8 @@ function renderRevision(state) {
   const roles = state.roles || [];
   const title = staffRevisionLabel(roles) || 'Revisión';
   const intro = lectura
-    ? 'Puede consultar la cola. Aprobar y rechazar corresponde al tesorero o a la presidencia.'
-    : 'La meta es resolver cada pago en 24 horas. Usted o la presidencia pueden decidirlo, cualquiera de los dos.';
+    ? 'Puedes consultar la cola. Aprobar y rechazar corresponde al tesorero o a la presidencia.'
+    : 'La meta es resolver cada pago en 24 horas. Tú o la presidencia pueden decidirlo, cualquiera de los dos.';
   const pendientes = state.pendientes || [];
   const selId = state.selId || pendientes[0]?.id;
   const late = pendientes.filter((p) => p.horas24).length;
@@ -749,7 +749,7 @@ function renderRevision(state) {
     return `<div class="wrap">
       <header class="page-head enter"><div><p class="eyebrow">Pagos por revisar</p><h1 class="title" tabindex="-1">${escapeHtml(title)}</h1><p class="lead">${intro}</p></div></header>
       ${noticeBox(state.adminNote)}
-      <section class="card empty enter"><div class="ei">${svg('check')}</div><h2 class="et">Todo al día</h2><p>No hay pagos por revisar. Le avisaremos aquí cuando llegue uno nuevo.</p></section>
+      <section class="card empty enter"><div class="ei">${svg('check')}</div><h2 class="et">Todo al día</h2><p>No hay pagos por revisar. Te avisaremos aquí cuando llegue uno nuevo.</p></section>
     </div>`;
   }
   const list = pendientes.map((p, i) => {
@@ -761,7 +761,7 @@ function renderRevision(state) {
       <div class="qa">
         ${diff ? '<span class="chip chip-danger">No coincide</span>' : ''}
         ${p.horas24 ? `<span class="chip chip-warn">${svg('clock', 'ico-xs')}+24 h</span>` : ''}
-        ${p.esPropio ? '<span class="chip chip-plain">Su ficha</span>' : ''}
+        ${p.esPropio ? '<span class="chip chip-plain">Tu ficha</span>' : ''}
       </div>
     </button>`;
   }).join('');
@@ -848,15 +848,15 @@ function renderPhoneGate(state) {
   if (!state.phoneGate || hasStoredPhone(state.perfil)) return '';
   return `<div class="scrim phone-gate-scrim" role="presentation"></div>
   <section class="drawer phone-gate anim" role="dialog" aria-modal="true" aria-labelledby="phone-gate-t">
-    <div class="drawer-head"><h2 class="dt" id="phone-gate-t">Agregue su WhatsApp</h2></div>
+    <div class="drawer-head"><h2 class="dt" id="phone-gate-t">Agrega tu WhatsApp</h2></div>
     <div class="drawer-body">
-      <p>Antes de continuar, indíquenos el celular con el que usa WhatsApp. La Sección lo usa para agregarle al grupo de socios.</p>
+      <p>Antes de continuar, indícanos el celular con el que usas WhatsApp. La Sección lo usa para agregarte al grupo de socios.</p>
       ${alertBox(state.phoneGateError)}
       <form id="phone-required-form" class="portal-form" novalidate>
         <div class="field">
           <label for="phone-gate-input">Teléfono (WhatsApp)</label>
           <input class="input" id="phone-gate-input" name="telefono" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="10 dígitos" maxlength="20">
-          <span class="hint">Lo usamos para agregarle al grupo de WhatsApp de la Sección.</span>
+          <span class="hint">Lo usamos para agregarte al grupo de WhatsApp de la Sección.</span>
         </div>
         <button class="btn btn-cta btn-lg btn-block" type="submit"${state.busy ? ' disabled' : ''}>Guardar y continuar</button>
       </form>
@@ -870,12 +870,12 @@ function phoneFieldMarkup({ telefono, inputId = 'telefono', formId = 'phone-form
   return `<div class="set-row${open ? ' is-open' : ''}"><span class="si">${svg('phone', 'ico-sm')}</span><div>
       <div class="sl">Teléfono (WhatsApp)</div>
       <div class="sv${telefono ? '' : ' muted'}" style="font-weight:500">${escapeHtml(display || 'Sin teléfono')}</div>
-      <p class="hint">Lo usamos para agregarle al grupo de WhatsApp de la Sección.</p>
+      <p class="hint">Lo usamos para agregarte al grupo de WhatsApp de la Sección.</p>
     </div><button type="button" class="act btn-text" data-toggle-phone>${telefono ? 'Editar' : 'Agregar'} ${svg('chevron', 'ico-xs')}</button>
     <div class="expand"><form id="${formId}" class="portal-form" novalidate>
       <label for="${inputId}">Teléfono (WhatsApp)</label>
       <input class="input" id="${inputId}" name="telefono" type="tel" inputmode="numeric" autocomplete="tel" required value="${escapeHtml(national)}" placeholder="10 dígitos">
-      <span class="hint">Lo usamos para agregarle al grupo de WhatsApp de la Sección.</span>
+      <span class="hint">Lo usamos para agregarte al grupo de WhatsApp de la Sección.</span>
       <button class="btn btn-ghost" type="submit">Guardar teléfono</button>
     </form></div></div>`;
 }
@@ -890,43 +890,43 @@ function renderCuentaSheet(state) {
   const count = usuarios.length;
   const userRows = usuarios.map((u) => {
     const esUsted = u.email === state.userEmail;
-    return `<div class="set-row"><span class="avatar" style="background:#0B4A85">${escapeHtml((u.email || 'U').slice(0, 1).toUpperCase())}</span><div><div class="sv">${escapeHtml(u.email || '')}</div><div class="sl">${esUsted ? 'Usted' : 'Usuario'}</div></div></div>`;
+    return `<div class="set-row"><span class="avatar" style="background:#0B4A85">${escapeHtml((u.email || 'U').slice(0, 1).toUpperCase())}</span><div><div class="sv">${escapeHtml(u.email || '')}</div><div class="sl">${esUsted ? 'Tú' : 'Usuario'}</div></div></div>`;
   }).join('');
   const slotFree = count < 2
     ? `<div class="set-row slot-free"><span class="avatar muted">+</span><div><div class="sv">Lugar disponible</div><div class="sl">La Sección envía la invitación</div></div></div>`
     : '';
   const usersBlock = showSocio(state) && socio
     ? `<p class="set-group-title">Usuarios del restaurante <span class="chip chip-plain">${count} de 2</span></p>
-      <div class="set-group">${userRows}${slotFree}<p class="small muted">Cada restaurante puede tener hasta 2 usuarios. Para cambiar uno, escriba a la Sección.</p></div>`
+      <div class="set-group">${userRows}${slotFree}<p class="small muted">Cada restaurante puede tener hasta 2 usuarios. Para cambiar uno, escribe a la Sección.</p></div>`
     : '';
   const adminList = canManageUsuarios(roles)
     ? `<p class="set-group-title">Usuarios por restaurante (mesa directiva)</p>
-      <p class="hint">Hasta 2 usuarios por ficha. Invite desde el roster; cambie el rol del portal con confirmación.</p>
+      <p class="hint">Hasta 2 usuarios por ficha. Invita desde el roster; cambia el rol del portal con confirmación.</p>
       ${(state.restaurantesUsuarios || []).map((r) => {
     const sid = r.socio_id || r.id;
     const contactos = Array.isArray(r.contactos) ? r.contactos : [];
     const linked = contactos.filter((c) => c.auth_user_id).length;
     const rows = contactos.length
       ? contactos.map((c) => renderAdminContactoRow(c, sid, state)).join('')
-      : `<p class="small muted">Sin contactos en el roster. Use el script de importación.</p>`;
+      : `<p class="small muted">Sin contactos en el roster. Usa el script de importación.</p>`;
     return `<div class="set-group" style="margin-bottom:12px"><p class="small"><strong>${escapeHtml(r.nombre || '')}</strong> · ${linked} de 2 usuarios vinculados</p>${rows}</div>`;
   }).join('')}${alertBox(state.cuentaError)}${noticeBox(state.cuentaNote)}`
     : `${alertBox(state.cuentaError)}${noticeBox(state.cuentaNote)}`;
   return `<div class="scrim anim" data-sheet-close></div>
   <section class="drawer anim" role="dialog" aria-modal="true" aria-labelledby="cuenta-t">
     <div class="grabber"></div>
-    <div class="drawer-head"><h2 class="dt" id="cuenta-t">Su cuenta</h2><button type="button" class="icon-btn" data-sheet-close aria-label="Cerrar">${svg('close')}</button></div>
+    <div class="drawer-head"><h2 class="dt" id="cuenta-t">Tu cuenta</h2><button type="button" class="icon-btn" data-sheet-close aria-label="Cerrar">${svg('close')}</button></div>
     <div class="drawer-body">
       <div class="acct-id">${tileMarkup({ slug: socio?.slug, nombre: socio?.nombre, size: 'tile--md', version: socio?.logoVersion })}
         <div><div class="n">${escapeHtml(socio?.nombre || state.userEmail || '')}</div><div class="e">${escapeHtml(chip)}</div></div></div>
       <p class="set-group-title">Datos de acceso</p>
       <div class="set-group">
-        <div class="set-row"><span class="si">${svg('mail', 'ico-sm')}</span><div><div class="sl">Correo</div><div class="sv">${escapeHtml(state.userEmail || '')}</div><p class="hint">Para cambiarlo, escriba a la Sección.</p></div></div>
+        <div class="set-row"><span class="si">${svg('mail', 'ico-sm')}</span><div><div class="sl">Correo</div><div class="sv">${escapeHtml(state.userEmail || '')}</div><p class="hint">Para cambiarlo, escribe a la Sección.</p></div></div>
         ${phoneFieldMarkup({ telefono, open: state.phoneOpen })}
         <details class="set-row">
           <summary><span class="si">${svg('lock', 'ico-sm')}</span><div><div class="sl">Contraseña · opcional</div><div class="sv">Entra con el código del correo</div></div></summary>
           <div class="expand">
-            <p class="small">Si quiere, puede agregar una contraseña: mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.</p>
+            <p class="small">Si quieres, puedes agregar una contraseña: mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.</p>
             <form id="password-form" class="portal-form" novalidate>
               <label for="password">Nueva contraseña</label>
               <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
@@ -963,10 +963,10 @@ function renderLegacyApp(state) {
   const socioBlock = showSocio(state) ? renderCuotasPage(state, { inlineForm: true }) : '';
   const adminBlock = state.staff ? renderRevision(state) : '';
   const empty = !socioBlock && !adminBlock
-    ? `<section class="card empty"><p>Su usuario todavía no tiene un rol. Pida a la Sección que lo asigne.</p></section>`
+    ? `<section class="card empty"><p>Tu usuario todavía no tiene un rol. Pide a la Sección que te lo asigne.</p></section>`
     : '';
-  const password = `<section class="card enter"><h2 class="card-title">Contraseña, si la desea</h2>
-    <p>El código de correo sigue siendo la entrada. Si quiere, puede agregar una contraseña: mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.</p>
+  const password = `<section class="card enter"><h2 class="card-title">Contraseña, si quieres</h2>
+    <p>El código de correo sigue siendo la entrada. Si quieres, puedes agregar una contraseña: mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.</p>
     <form id="password-form" class="portal-form" novalidate>
       <label for="password">Nueva contraseña</label>
       <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>

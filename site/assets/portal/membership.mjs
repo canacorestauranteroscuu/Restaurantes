@@ -26,7 +26,7 @@ export function estadoMembresiaAnio(state, socioId, anio) {
   if (pendiente || row?.estado === 'en_revision') {
     return {
       word: 'Aviso recibido',
-      sub: 'La Sección revisa su comprobante. La meta es resolverlo en 24 horas.',
+      sub: 'La Sección revisa tu comprobante. La meta es resolverlo en 24 horas.',
       chip: 'En revisión',
       chipClass: 'chip-info',
       kind: 'review',
@@ -46,7 +46,7 @@ export function estadoMembresiaAnio(state, socioId, anio) {
   if (rechazada && !pendiente) {
     return {
       word: 'Por pagar',
-      sub: 'Su último aviso fue rechazado: ver motivo',
+      sub: 'Tu último aviso fue rechazado: ver motivo',
       chip: '',
       chipClass: '',
       kind: 'rechazada',

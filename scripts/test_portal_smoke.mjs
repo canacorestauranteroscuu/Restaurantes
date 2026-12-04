@@ -297,14 +297,14 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
     `${base}/portal/?paso=codigo&email=${encodeURIComponent('invitado@example.test')}`,
     { waitUntil: 'domcontentloaded' },
   );
-  await page.getByRole('heading', { name: 'Ingrese su código' }).waitFor();
+  await page.getByRole('heading', { name: 'Ingresa tu código' }).waitFor();
   await page.getByText(/correo de invitación/).waitFor();
   await page.getByText('invitado@example.test').waitFor();
   assert.equal(new URL(page.url()).search, '');
   assert.equal(await page.locator('#code').inputValue(), '');
 
   await page.goto(`${base}/portal/?paso=codigo&email=correo-invalido`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Entre a su portal' }).waitFor();
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   assert.equal(new URL(page.url()).search, '');
 
   mode.role = 'socio';
@@ -316,15 +316,15 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.equal(new URL(page.url()).search, '');
   await page.locator('aside[aria-label="Menú del portal"]').waitFor();
   await page.getByText('Pagado').first().waitFor();
-  assert.equal(await page.getByRole('heading', { name: 'Ingrese su código' }).count(), 0);
+  assert.equal(await page.getByRole('heading', { name: 'Ingresa tu código' }).count(), 0);
   await page.locator('a[href="#/cuenta"]').first().click();
-  await page.getByRole('heading', { name: 'Su cuenta' }).waitFor();
+  await page.getByRole('heading', { name: 'Tu cuenta' }).waitFor();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
-  await page.getByRole('heading', { name: 'Entre a su portal' }).waitFor();
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   mode.role = 'login';
 
   await page.goto(`${base}/portal/`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Entre a su portal' }).waitFor();
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: join(shotDir, 'portal_login_1440.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -333,13 +333,13 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
 
   await page.locator('#email').fill('invitado@example.test');
   await page.getByRole('button', { name: 'Ya tengo un código' }).click();
-  await page.getByRole('heading', { name: 'Ingrese su código' }).waitFor();
+  await page.getByRole('heading', { name: 'Ingresa tu código' }).waitFor();
   await page.getByText(/correo de invitación/).waitFor();
   assert.equal(await page.locator('#resend').isDisabled(), false);
   await page.getByRole('button', { name: 'Usar otro correo' }).click();
   await page.locator('#email').fill('invitado@example.test');
   await page.getByRole('button', { name: 'Enviar código' }).click();
-  await page.getByRole('heading', { name: 'Revise su correo' }).waitFor();
+  await page.getByRole('heading', { name: 'Revisa tu correo' }).waitFor();
   assert.equal(await page.locator('#resend').isDisabled(), true);
   await page.locator('#code').fill('000000');
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -378,13 +378,13 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
     buffer: Buffer.from('%PDF-1.4 ticket'),
   });
   await page.getByRole('button', { name: 'Enviar aviso de pago' }).click();
-  await page.getByText('Recibimos su aviso').waitFor();
+  await page.getByText('Recibimos tu aviso').waitFor();
   assert.deepEqual(uploads, ['false']);
   await page.screenshot({ path: join(shotDir, 'portal_socio_reportar.png'), fullPage: true });
 
   await page.locator('a[href="#/cuenta"]').first().click();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
-  await page.getByRole('heading', { name: 'Entre a su portal' }).waitFor();
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   const stored = await page.evaluate(() => localStorage.getItem('sb-lynbusuqmexsehpvaqev-auth-token'));
   assert.equal(stored, null);
 
@@ -436,7 +436,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   mode.failHome = 1;
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Reintentar' }).waitFor();
-  assert.equal(await page.getByText('Abriendo su sesión').count(), 0);
+  assert.equal(await page.getByText('Abriendo tu sesión').count(), 0);
   assert.equal(await page.locator('#retry-home').isDisabled(), false);
   await page.getByRole('button', { name: 'Reintentar' }).click();
   await page.locator('aside[aria-label="Menú del portal"]').waitFor({ timeout: 15000 });

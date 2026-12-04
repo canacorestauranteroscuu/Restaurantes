@@ -75,7 +75,7 @@ export function createPortalApi(client, deps = {}) {
       if (!password.ok) return fail(password.error);
       const { error } = await client.auth.updateUser({ password: password.password });
       if (error) return fail(mapAuthError(error, 'password'));
-      return { ok: true, message: 'Listo. La próxima vez también puede entrar con esa contraseña, si la Sección lo tiene habilitado.' };
+      return { ok: true, message: 'Listo. La próxima vez también puedes entrar con esa contraseña, si la Sección lo tiene habilitado.' };
     },
 
     async previewMonto(socioId, fecha, anio) {
@@ -125,7 +125,7 @@ export function createPortalApi(client, deps = {}) {
       );
       if (uploaded.error) {
         return fail(
-          'El aviso quedó registrado, pero el archivo no se guardó. Envíe otro aviso con el comprobante: no podemos reemplazar el archivo.',
+          'El aviso quedó registrado, pero el archivo no se guardó. Envía otro aviso con el comprobante: no podemos reemplazar el archivo.',
           { code: 'upload' }
         );
       }
@@ -148,7 +148,7 @@ export function createPortalApi(client, deps = {}) {
 
     async rechazar(input) {
       const motivo = String(input.motivo || '').trim();
-      if (!motivo) return fail('Escriba el motivo del rechazo.', { needsMotivo: true });
+      if (!motivo) return fail('Escribe el motivo del rechazo.', { needsMotivo: true });
       const { error } = await client.rpc('rechazar_renovacion', {
         p_renovacion_id: input.id,
         p_motivo: motivo,
@@ -164,12 +164,12 @@ export function createPortalApi(client, deps = {}) {
       if (!path) return fail('No hay archivo de comprobante.');
       try {
         const signed = await client.storage.from('comprobantes').createSignedUrl(path, SIGNED_URL_SECONDS, { download: true });
-        if (signed.error || !signed.data?.signedUrl) return fail('No pudimos preparar la descarga. Intente de nuevo.');
+        if (signed.error || !signed.data?.signedUrl) return fail('No pudimos preparar la descarga. Intenta de nuevo.');
         const url = safeDownloadUrl(signed.data.signedUrl, allowedOrigin);
-        if (!url) return fail('No pudimos preparar la descarga. Intente de nuevo.');
+        if (!url) return fail('No pudimos preparar la descarga. Intenta de nuevo.');
         return { ok: true, url };
       } catch {
-        return fail('No pudimos preparar la descarga. Intente de nuevo.');
+        return fail('No pudimos preparar la descarga. Intenta de nuevo.');
       }
     },
 
@@ -177,7 +177,7 @@ export function createPortalApi(client, deps = {}) {
       try {
         return await loadHomeInner();
       } catch {
-        return { ok: false, message: 'No pudimos cargar su información.' };
+        return { ok: false, message: 'No pudimos cargar tu información.' };
       }
     },
 
@@ -201,7 +201,7 @@ export function createPortalApi(client, deps = {}) {
         location: input.lugar ? String(input.lugar).trim() : null,
         minuta_url: input.minutaUrl ? String(input.minutaUrl).trim() : null,
       };
-      if (!payload.title || !payload.starts_at) return fail('Escriba el título y la fecha del evento.');
+      if (!payload.title || !payload.starts_at) return fail('Escribe el título y la fecha del evento.');
       if (input.id) {
         const { error } = await client.from('eventos').update(payload).eq('id', input.id);
         if (error) return fail(mapRpcError(error).message);
@@ -324,7 +324,7 @@ export function createPortalApi(client, deps = {}) {
       );
       const socios = cuentas.map((c) => ({
         id: c.socios?.id || c.socio_id,
-        nombre: c.socios?.nombre || 'Su ficha',
+        nombre: c.socios?.nombre || 'Tu ficha',
         esSocioBase: Boolean(c.socios?.es_socio_base),
         slug: c.socios?.slug || '',
       }));
