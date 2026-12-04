@@ -57,6 +57,10 @@ button{font:inherit;color:inherit}
 .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--r-pill);font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
 .chip .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
 .chip-ok{background:var(--ok-soft);color:var(--ok)}
+.portal-role-field{display:flex;flex-direction:column;gap:4px;min-width:160px}
+.portal-role-field .sl{font-size:12px;color:var(--muted)}
+.portal-role-select{min-height:40px;padding:8px 10px}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip-info{background:var(--info-soft);color:var(--blue)}
 .chip-warn{background:var(--terra-soft);color:var(--terra-text)}
 .chip-danger{background:var(--danger-soft);color:var(--danger)}
