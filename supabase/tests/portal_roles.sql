@@ -91,20 +91,6 @@ EXCEPTION
 END $$;
 RESET ROLE;
 
--- Socio A no inserta eventos (ya cubierto en portal_v2; reafirmar con usuario solo-socio).
-SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d2', false);
-DO $$
-BEGIN
-  INSERT INTO public.eventos (title, description, starts_at, location, created_by)
-  VALUES ('X', '', now(), '', '00000000-0000-4000-8000-0000000000d2');
-  RAISE EXCEPTION 'socio solo no debe insertar eventos';
-EXCEPTION
-  WHEN insufficient_privilege THEN
-    NULL;
-END $$;
-RESET ROLE;
-
 -- Mesa directiva lista restaurantes (antes solo presidente).
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d1', false);
