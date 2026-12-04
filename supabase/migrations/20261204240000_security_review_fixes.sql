@@ -276,7 +276,9 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  NEW.created_by := (SELECT auth.uid());
+  IF (SELECT auth.uid()) IS NOT NULL THEN
+    NEW.created_by := (SELECT auth.uid());
+  END IF;
   RETURN NEW;
 END;
 $$;

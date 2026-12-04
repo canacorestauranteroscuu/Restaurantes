@@ -160,7 +160,12 @@ async function installApi(page) {
     }
     if (path.includes('/rest/v1/socio_contactos')) {
       if (req.method() === 'GET') {
-        return json(route, [{ nombre: 'Socio prueba', telefono: '+526141234567' }]);
+        const row = { nombre: 'Socio prueba', telefono: '+526141234567' };
+        const accept = req.headers().accept || '';
+        if (accept.includes('application/vnd.pgrst.object+json')) {
+          return json(route, row);
+        }
+        return json(route, [row]);
       }
       if (req.method() === 'PATCH' || req.method() === 'POST') {
         return json(route, {});
