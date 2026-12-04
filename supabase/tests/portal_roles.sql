@@ -15,6 +15,24 @@ INSERT INTO public.usuario_roles (user_id, rol) VALUES
   ('00000000-0000-4000-8000-0000000000d3', 'socio')
 ON CONFLICT (user_id, rol) DO NOTHING;
 
+-- Socio no puede cambiar roles (antes de promover a d2).
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d2', false);
+DO $$
+BEGIN
+  PERFORM public.cambiar_rol_portal_usuario(
+    '00000000-0000-4000-8000-0000000000d3',
+    'socio'
+  );
+  RAISE EXCEPTION 'socio no debió cambiar roles';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE '%solo mesa directiva%' THEN
+      RAISE;
+    END IF;
+END $$;
+RESET ROLE;
+
 -- Mesa directiva puede promover a otro usuario.
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d1', false);
@@ -34,24 +52,6 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'mesa directiva no pudo asignar mesa_directiva';
   END IF;
-END $$;
-RESET ROLE;
-
--- Socio no puede cambiar roles.
-SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d2', false);
-DO $$
-BEGIN
-  PERFORM public.cambiar_rol_portal_usuario(
-    '00000000-0000-4000-8000-0000000000d3',
-    'socio'
-  );
-  RAISE EXCEPTION 'socio no debió cambiar roles';
-EXCEPTION
-  WHEN OTHERS THEN
-    IF SQLERRM NOT LIKE '%solo mesa directiva%' THEN
-      RAISE;
-    END IF;
 END $$;
 RESET ROLE;
 
