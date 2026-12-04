@@ -16,7 +16,7 @@ export function estadoMembresiaAnio(state, socioId, anio) {
   if (row?.estado === 'activa') {
     return {
       word: 'Pagado',
-      sub: '',
+      sub: 'Membresía activa',
       chip: 'Activa',
       chipClass: 'chip-ok',
       kind: 'paid',

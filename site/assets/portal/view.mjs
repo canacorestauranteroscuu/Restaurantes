@@ -12,7 +12,8 @@ import {
   normalizeRoute,
   DEFAULT_ROUTE,
 } from './routes.mjs';
-import { formatFecha, formatMxn, hoyChihuahua, anioSugerido, aniosPermitidos } from './money.mjs';
+import { formatFecha, formatFechaCorta, formatMxn, hoyChihuahua, anioSugerido, aniosPermitidos } from './money.mjs';
+import { fechaCivilChihuahua } from './eventos.mjs';
 import { safeHttpsUrl } from './validate.mjs';
 import {
   saludoChihuahua,
@@ -172,9 +173,7 @@ function eventosPasados(state) {
 }
 
 function dateParts(iso) {
-  const s = String(iso || '').slice(0, 10);
-  const [y, m, d] = s.split('-').map(Number);
-  return { y, m, d, abbr: MONTH_ABBR[(m || 1) - 1] || '' };
+  return fechaCivilChihuahua(iso);
 }
 
 function dateBlock(iso, past = false) {
@@ -339,7 +338,7 @@ function statusBig(est) {
     ? `<span class="ring"><svg class="ico check-draw" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>`
     : `<span class="ring">${est.kind === 'review' ? svg('clock') : ''}</span>`;
   const legacy = est.kind === 'paid' ? '<span class="sr-only">Al día</span>' : '';
-  const subInStamp = est.kind !== 'paid' && est.sub ? `<div class="y">${escapeHtml(est.sub)}</div>` : '';
+  const subInStamp = est.sub ? `<div class="y">${escapeHtml(est.sub)}</div>` : '';
   return `${check}<div><div class="w">${escapeHtml(est.word)}</div>${subInStamp}</div>${legacy}`;
 }
 
@@ -738,7 +737,7 @@ function renderInformacion(state) {
           <h2 class="ft">${escapeHtml(dest.titulo || '')}</h2><p>${escapeHtml(dest.cuerpo || '')}</p></div></article>`
         : '';
       const older = ant.map((a) => `<li><strong>${escapeHtml(a.titulo || '')}</strong><span class="muted small">${escapeHtml(a.fecha || '')}</span><p>${escapeHtml(a.cuerpo || '')}</p></li>`).join('');
-      main = `${feat}${older ? `<ul class="history">${older}</ul>` : ''}`;
+      main = `${feat}${older ? `<ul class="notice-list">${older}</ul>` : ''}`;
     }
   }
   const docs = (info.documentos || []).map((d) => `<li><a href="${escapeHtml(d.url || '#')}">${escapeHtml(d.titulo || d.title || 'Documento')}</a></li>`).join('');
@@ -837,7 +836,7 @@ function renderRevision(state) {
     const diff = montoDiff(p);
     return `<button type="button" class="q-item${sel ? ' is-sel' : ''}" role="listitem" data-queue-id="${escapeHtml(p.id)}" style="--o:${i + 1}"${sel ? ' aria-current="true"' : ''}>
       ${tileMarkup({ slug: p.slug, nombre: p.socioNombre, size: 'tile--sm' })}
-      <div><div class="qn">${escapeHtml(p.socioNombre)}</div><div class="qm text-nowrap">Membresía ${p.anio} · ${escapeHtml(formatFecha(p.fecha))}</div></div>
+      <div><div class="qn">${escapeHtml(p.socioNombre)}</div><div class="qm text-nowrap">Membresía ${p.anio} · ${escapeHtml(formatFechaCorta(p.fecha))}</div></div>
       <div class="qa">
         ${diff ? '<span class="chip chip-danger">No coincide</span>' : ''}
         ${p.horas24 ? `<span class="chip chip-warn">${svg('clock', 'ico-xs')}+24 h</span>` : ''}
@@ -897,7 +896,7 @@ function renderAdminContactoRow(c, sid, state) {
   const removeBtn = c.auth_user_id
     ? `<button type="button" class="btn btn-text" data-remove-usuario="${escapeHtml(sid)}|${escapeHtml(c.auth_user_id)}">Quitar</button>`
     : '';
-  const phoneRow = renderPhoneRowAdmin({ telefono: c.telefono || '' });
+  const phoneRow = c.telefono ? renderPhoneRowAdmin({ telefono: c.telefono }) : '';
   const roleUi = c.auth_user_id ? renderPortalRoleSelect(c, state) : '';
   return `<div class="set-row" style="flex-wrap:wrap;gap:8px;align-items:flex-start">
     <div style="flex:1;min-width:200px">
@@ -918,9 +917,7 @@ function renderPhoneRowAdmin(u) {
   const e164 = u.telefono || '';
   const wa = waMeUrl(e164);
   const display = e164 ? formatPhoneDisplay(e164) : '';
-  if (!e164) {
-    return `<span class="muted small warn-text">Falta teléfono</span>`;
-  }
+  if (!e164) return '';
   return `<span class="phone-admin">
     <span class="sv">${escapeHtml(display)}</span>
     <button type="button" class="btn btn-text" data-copy-phone="${escapeHtml(e164)}">Copiar</button>
@@ -983,9 +980,12 @@ function renderCuentaSheet(state) {
     ? `<p class="set-group-title">Usuarios del restaurante <span class="chip chip-plain">${count} de 2</span></p>
       <div class="set-group">${userRows}${slotFree}<p class="small muted">Cada restaurante puede tener hasta 2 usuarios. Para cambiar uno, escribe a la Sección.</p></div>`
     : '';
+  const adminRosterHint = roles.includes('presidente')
+    ? 'Hasta 2 usuarios por ficha. Invita desde el roster; cambia el rol del portal con confirmación.'
+    : 'Hasta 2 usuarios por ficha. Invita desde el roster. Los roles del portal solo los cambia la presidencia (consulta).';
   const adminList = canManageUsuarios(roles)
     ? `<p class="set-group-title">Usuarios por restaurante (mesa directiva)</p>
-      <p class="hint">Hasta 2 usuarios por ficha. Invita desde el roster; cambia el rol del portal con confirmación.</p>
+      <p class="hint">${adminRosterHint}</p>
       ${(state.restaurantesUsuarios || []).map((r) => {
     const sid = r.socio_id || r.id;
     const contactos = Array.isArray(r.contactos) ? r.contactos : [];

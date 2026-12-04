@@ -163,11 +163,33 @@ function startTimer() {
   }, 1000);
 }
 
+function readRestaurantCount() {
+  const n = globalThis.__CANACO_RESTAURANT_COUNT;
+  return typeof n === 'number' && n > 0 ? n : null;
+}
+
 async function loadRestaurantCount() {
   try {
-    const text = await fetch('/assets/restaurants-data.js').then((r) => r.text());
-    const m = text.match(/const restaurants\s*=\s*(\[[\s\S]*?\])\s*;/);
-    if (m) state.restaurantCount = JSON.parse(m[1]).length;
+    let count = readRestaurantCount();
+    if (count == null) {
+      const existing = document.querySelector('script[src*="restaurants-data"]');
+      if (!existing || readRestaurantCount() == null) {
+        await new Promise((resolve, reject) => {
+          if (existing) {
+            existing.addEventListener('load', () => resolve(), { once: true });
+            existing.addEventListener('error', () => reject(new Error('load')), { once: true });
+            return;
+          }
+          const s = document.createElement('script');
+          s.src = '/assets/restaurants-data.js';
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('load'));
+          document.head.appendChild(s);
+        });
+      }
+      count = readRestaurantCount();
+    }
+    state.restaurantCount = count;
   } catch {
     state.restaurantCount = null;
   }

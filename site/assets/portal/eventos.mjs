@@ -13,6 +13,28 @@ function parseInstant(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** Día civil y mes abreviado en America/Chihuahua (bloque de fecha del calendario). */
+export function fechaCivilChihuahua(iso) {
+  const date = parseInstant(iso);
+  if (!date) return { y: 0, m: 0, d: 0, abbr: '' };
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const get = (t) => parts.find((p) => p.type === t)?.value || '';
+  const y = Number(get('year'));
+  const m = Number(get('month'));
+  const d = Number(get('day'));
+  const abbr = new Intl.DateTimeFormat('es-MX', { month: 'short', timeZone: TZ })
+    .format(date)
+    .replace(/\./g, '')
+    .slice(0, 3)
+    .toUpperCase();
+  return { y, m, d, abbr };
+}
+
 function formatHoraPart(date) {
   if (!date) return '';
   return fmtTime.format(date).replace(/\s*a\.? ?m\.?/iu, ' a. m.').replace(/\s*p\.? ?m\.?/iu, ' p. m.');

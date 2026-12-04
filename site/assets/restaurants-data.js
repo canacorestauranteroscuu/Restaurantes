@@ -1006,3 +1006,6 @@ const restaurants = [
     locations: []
   }
 ].sort((a,b) => a.name.localeCompare(b.name, 'es'));
+if (typeof globalThis !== 'undefined') {
+  globalThis.__CANACO_RESTAURANT_COUNT = restaurants.length;
+}

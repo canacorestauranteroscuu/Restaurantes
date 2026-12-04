@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createPortalApi, normalizeEvento, safeDownloadUrl, uploadOptions } from '../site/assets/portal/api.mjs';
-import { formatoHoraEvento, tipoEventoDesdeHorario } from '../site/assets/portal/eventos.mjs';
+import { fechaCivilChihuahua, formatoHoraEvento, tipoEventoDesdeHorario } from '../site/assets/portal/eventos.mjs';
 import { mapAuthError, mapRpcError, motivoNecesario } from '../site/assets/portal/errors.mjs';
 import { hoyChihuahua, montoEsperado, tipoMembresia } from '../site/assets/portal/money.mjs';
 import {
@@ -585,6 +585,7 @@ test('membresía activa muestra Pagado sin fecha en 2026', () => {
   };
   const est = estadoMembresiaAnio(st, SOCIO, 2026);
   assert.equal(est.word, 'Pagado');
+  assert.equal(est.sub, 'Membresía activa');
   assert.equal(est.hidePaymentDatesForYear, true);
   assert.equal(shouldShowHistorialFecha(st, SOCIO, 2026), false);
   const hist = historialRenovacionMeta(st.renovaciones[0], st);
@@ -615,6 +616,14 @@ test('normalizeEvento deriva hora y tipo desde ISO en Chihuahua', () => {
     created_by: 'u',
   });
   assert.equal(convivio.tipo, 'Convivio');
+});
+
+test('fechaCivilChihuahua alinea el bloque de fecha con la zona horaria', () => {
+  const tarde = fechaCivilChihuahua('2026-12-18T01:30:00.000Z');
+  assert.equal(tarde.y, 2026);
+  assert.equal(tarde.m, 12);
+  assert.equal(tarde.d, 17);
+  assert.match(tarde.abbr, /DIC/i);
 });
 
 test('textoEsperado en caja del servidor solo muestra monto', () => {
