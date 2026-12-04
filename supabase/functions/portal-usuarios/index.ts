@@ -27,10 +27,20 @@ const json = (
 
 type InviteBody = {
   action: "invite";
-  email: string;
-  socio_id: string;
-  nombre?: string;
+  contacto_id: string;
 };
+
+function parseMexicanMobile(raw: string): { ok: true; e164: string } | { ok: false; error: string } {
+  let d = String(raw ?? "").replace(/\D/g, "");
+  if (d.startsWith("52") && d.length === 12) d = d.slice(2);
+  if (d.length !== 10) {
+    return { ok: false, error: "El celular debe tener 10 dígitos (sin clave de país)." };
+  }
+  if (!/^[1-9]\d{9}$/.test(d)) {
+    return { ok: false, error: "Escriba un celular válido de 10 dígitos." };
+  }
+  return { ok: true, e164: `+52${d}` };
+}
 
 type RemoveBody = {
   action: "remove";
@@ -38,7 +48,15 @@ type RemoveBody = {
   user_id: string;
 };
 
-type ActionBody = InviteBody | RemoveBody;
+type ChangeRoleBody = {
+  action: "change_role";
+  user_id: string;
+  tier: "socio" | "mesa_directiva";
+};
+
+type ActionBody = InviteBody | RemoveBody | ChangeRoleBody;
+
+const MESA_DIRECTIVA_ROLES = new Set(["presidente", "tesorero", "mesa_directiva"]);
 
 function adminClient(): SupabaseClient {
   const url = Deno.env.get("SUPABASE_URL");
@@ -49,9 +67,9 @@ function adminClient(): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-async function requirePresidente(
+async function requireMesaDirectiva(
   req: Request,
-): Promise<{ userId: string; origin: string | null } | Response> {
+): Promise<{ userId: string; origin: string | null; userClient: SupabaseClient } | Response> {
   const origin = req.headers.get("Origin");
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
@@ -77,32 +95,106 @@ async function requirePresidente(
   const { data: roles, error: rolesError } = await userClient
     .from("usuario_roles")
     .select("rol")
-    .eq("user_id", userData.user.id)
-    .eq("rol", "presidente");
+    .eq("user_id", userData.user.id);
 
   if (rolesError) {
     return json({ error: "No se pudo verificar su rol" }, 500, origin);
   }
-  if (!roles?.length) {
-    return json({ error: "Solo la Presidencia puede administrar usuarios" }, 403, origin);
+  const esMesa = (roles ?? []).some((r) => MESA_DIRECTIVA_ROLES.has(r.rol));
+  if (!esMesa) {
+    return json({ error: "Solo la mesa directiva puede administrar usuarios y roles" }, 403, origin);
   }
 
-  return { userId: userData.user.id, origin };
+  return { userId: userData.user.id, origin, userClient };
 }
 
-async function handleInvite(body: InviteBody, origin: string | null): Promise<Response> {
-  const email = body.email?.trim().toLowerCase();
-  const socioId = body.socio_id;
-  const nombre = body.nombre?.trim() ?? "";
-
-  if (!email || !socioId) {
-    return json({ error: "Faltan el correo o el restaurante" }, 400, origin);
+async function handleChangeRole(
+  body: ChangeRoleBody,
+  actorId: string,
+  origin: string | null,
+  userClient: SupabaseClient,
+): Promise<Response> {
+  const userId = body.user_id?.trim();
+  const tier = body.tier;
+  if (!userId || (tier !== "socio" && tier !== "mesa_directiva")) {
+    return json({ error: "Faltan el usuario o el rol destino" }, 400, origin);
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return json({ error: "El correo no es válido" }, 400, origin);
+  if (userId === actorId) {
+    return json({ error: "No puede cambiar su propio rol" }, 400, origin);
   }
 
   const admin = adminClient();
+  const { data: targetRoles, error: targetError } = await admin
+    .from("usuario_roles")
+    .select("rol")
+    .eq("user_id", userId);
+  if (targetError) {
+    return json({ error: "No se pudo leer el rol del usuario" }, 500, origin);
+  }
+  if ((targetRoles ?? []).some((r) => r.rol === "presidente")) {
+    return json({ error: "El rol de Presidencia no se cambia desde el portal" }, 403, origin);
+  }
+
+  const { error: rpcError } = await userClient.rpc("cambiar_rol_portal_usuario", {
+    p_user_id: userId,
+    p_tier: tier,
+  });
+  if (rpcError) {
+    const msg = rpcError.message.includes("solo mesa directiva")
+      ? "No tiene permiso para cambiar roles"
+      : rpcError.message.includes("al menos un presidente")
+        ? "Debe quedar al menos una persona con rol de Presidencia"
+        : rpcError.message.includes("su propio rol")
+          ? "No puede cambiar su propio rol"
+          : "No se pudo actualizar el rol";
+    return json({ error: msg }, 400, origin);
+  }
+
+  return json({ ok: true, user_id: userId, tier }, 200, origin);
+}
+
+async function handleInvite(body: InviteBody, origin: string | null): Promise<Response> {
+  const contactoId = body.contacto_id?.trim();
+  if (!contactoId) {
+    return json({ error: "Falta el contacto del roster" }, 400, origin);
+  }
+
+  const admin = adminClient();
+
+  const { data: contacto, error: contactoError } = await admin
+    .from("socio_contactos")
+    .select("id, socio_id, nombre, email, telefono, auth_user_id")
+    .eq("id", contactoId)
+    .maybeSingle();
+
+  if (contactoError) {
+    return json({ error: "No se pudo leer el contacto" }, 500, origin);
+  }
+  if (!contacto) {
+    return json({ error: "No se encontró ese contacto en el roster" }, 404, origin);
+  }
+  if (contacto.auth_user_id) {
+    return json({ error: "Este contacto ya tiene usuario vinculado" }, 409, origin);
+  }
+
+  const email = String(contacto.email ?? "").trim().toLowerCase();
+  const nombre = String(contacto.nombre ?? "").trim();
+  const telefonoStored = String(contacto.telefono ?? "").trim();
+  const socioId = contacto.socio_id;
+
+  if (!email || !nombre) {
+    return json({ error: "El contacto debe tener nombre y correo en el roster" }, 400, origin);
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ error: "El correo del roster no es válido" }, 400, origin);
+  }
+  if (!telefonoStored) {
+    return json({ error: "Agregue el teléfono en el roster antes de invitar" }, 400, origin);
+  }
+  const phone = parseMexicanMobile(telefonoStored);
+  if (!phone.ok) {
+    return json({ error: "El teléfono del roster no es un celular válido de México" }, 400, origin);
+  }
 
   const { count, error: countError } = await admin
     .from("cuentas_socio")
@@ -149,14 +241,20 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     return json({ error: "No se pudo vincular el usuario al restaurante" }, 500, origin);
   }
 
-  if (nombre) {
-    await admin.from("perfiles_portal").upsert({
-      user_id: invitedId,
+  const { error: contactoLinkError } = await admin
+    .from("socio_contactos")
+    .update({
+      auth_user_id: invitedId,
+      invited_at: new Date().toISOString(),
+      telefono: phone.e164,
       nombre,
-    });
+    })
+    .eq("id", contactoId);
+  if (contactoLinkError) {
+    return json({ error: "No se pudo vincular el contacto del roster" }, 500, origin);
   }
 
-  return json({ ok: true, user_id: invitedId, email }, 200, origin);
+  return json({ ok: true, user_id: invitedId, email, contacto_id: contactoId }, 200, origin);
 }
 
 async function handleRemove(body: RemoveBody, origin: string | null): Promise<Response> {
@@ -181,6 +279,15 @@ async function handleRemove(body: RemoveBody, origin: string | null): Promise<Re
     return json({ error: "Ese usuario no está vinculado a este restaurante" }, 404, origin);
   }
 
+  const { error: unlinkError } = await admin
+    .from("socio_contactos")
+    .update({ auth_user_id: null, invited_at: null })
+    .eq("socio_id", socioId)
+    .eq("auth_user_id", userId);
+  if (unlinkError) {
+    return json({ error: "Usuario quitado pero no se pudo actualizar el roster" }, 500, origin);
+  }
+
   return json({ ok: true }, 200, origin);
 }
 
@@ -195,7 +302,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Método no permitido" }, 405, origin);
   }
 
-  const auth = await requirePresidente(req);
+  const auth = await requireMesaDirectiva(req);
   if (auth instanceof Response) {
     return auth;
   }
@@ -213,6 +320,9 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "remove") {
       return await handleRemove(body, auth.origin);
+    }
+    if (body.action === "change_role") {
+      return await handleChangeRole(body, auth.userId, auth.origin, auth.userClient);
     }
     return json({ error: "Acción no reconocida" }, 400, auth.origin);
   } catch (e) {

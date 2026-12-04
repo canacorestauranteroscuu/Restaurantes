@@ -81,6 +81,9 @@ done
 if [[ -f "$ROOT/supabase/tests/portal_v2.sql" ]]; then
   "${PSQL[@]}" -f "$ROOT/supabase/tests/portal_v2.sql"
 fi
+if [[ -f "$ROOT/supabase/tests/portal_roles.sql" ]]; then
+  "${PSQL[@]}" -f "$ROOT/supabase/tests/portal_roles.sql"
+fi
 
 if [[ -f "$ROOT/supabase/tests/security_rls_guard.sql" ]]; then
   echo "Running AppSec public schema guard…"

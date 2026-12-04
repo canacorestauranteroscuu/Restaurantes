@@ -19,7 +19,16 @@ import {
   primarySocio,
   canEditEventos,
   canManageUsuarios,
+  contactoEstadoLabel,
+  portalRolesList,
+  portalTierFromRoles,
+  portalTierRoleLocked,
 } from './helpers.mjs';
+import {
+  hasStoredPhone,
+  formatPhoneDisplay,
+  waMeUrl,
+} from './phone.mjs';
 
 const LOAD_ERROR_FALLBACK =
   'No pudimos cargar su información. Si ya envió un aviso o una decisión, no lo repita.';
@@ -572,7 +581,7 @@ function renderCalendario(state) {
   const hoy = state.hoy || hoyChihuahua();
   const route = routeOf(state) || DEFAULT_ROUTE;
   const verAnteriores = route.query?.get('ver') === 'anteriores';
-  const cal = state.calendario || {};
+  const cal = state.calMonth || state.calendario || {};
   const y = Number(cal.year) || Number(hoy.slice(0, 4));
   const m = Number(cal.month) || Number(hoy.slice(5, 7));
   const { monthName, rows } = calMonthGrid(y, m, state.eventos, hoy);
@@ -584,9 +593,22 @@ function renderCalendario(state) {
     ? list.map((ev, i) => renderEventoItem(ev, i + 2, verAnteriores)).join('')
     : `<section class="card empty" style="padding:28px 20px"><div class="ei">${svg('calendario')}</div><h2 class="et" style="font-size:19px">${escapeHtml(emptyCopy)}</h2></section>`;
   const editor = canEditEventos(state.roles || [])
-    ? `<section class="card enter" style="margin-top:20px"><p class="eyebrow">Mesa directiva</p><p class="small muted">Editor de eventos (próximamente en el portal).</p></section>`
+    ? `<section class="card enter" style="margin-top:20px"><p class="eyebrow">Mesa directiva</p><h2 class="card-title">Agregar o editar evento</h2>
+      <form id="evento-form" class="portal-form" novalidate>
+        <div class="field"><label for="evt-titulo">Título</label><input class="input" id="evt-titulo" name="titulo" required></div>
+        <div class="field"><label for="evt-inicio">Inicio</label><input class="input" id="evt-inicio" name="inicio" type="datetime-local" required></div>
+        <div class="field"><label for="evt-fin">Fin (opcional)</label><input class="input" id="evt-fin" name="fin" type="datetime-local"></div>
+        <div class="field"><label for="evt-lugar">Lugar</label><input class="input" id="evt-lugar" name="lugar"></div>
+        <div class="field"><label for="evt-desc">Descripción</label><textarea class="input" id="evt-desc" name="descripcion" rows="2"></textarea></div>
+        <div class="field"><label for="evt-minuta">Minuta (URL, eventos anteriores)</label><input class="input" id="evt-minuta" name="minuta_url" type="url" inputmode="url"></div>
+        <button class="btn btn-primary" type="submit"${state.busy ? ' disabled' : ''}>Guardar evento</button>
+      </form>
+      ${(state.eventos || []).map((ev) => `<div class="set-row" style="margin-top:10px"><div><strong>${escapeHtml(ev.titulo)}</strong></div>
+        <button type="button" class="btn btn-text" data-edit-evento="${escapeHtml(ev.id)}">Editar</button>
+        <button type="button" class="btn btn-text" data-delete-evento="${escapeHtml(ev.id)}">Eliminar</button></div>`).join('')}
+      </section>`
     : '';
-  const err = state.calendarioError ? alertBox(state.calendarioError) : '';
+  const err = (state.eventosError || state.calendarioError) ? alertBox(state.eventosError || state.calendarioError) : '';
   return `<div class="wrap">
     <header class="page-head enter"><div><p class="eyebrow">Juntas y eventos de la Sección</p><h1 class="title" tabindex="-1">Calendario</h1></div>
       <nav class="tabs-seg" aria-label="Filtro"><a class="${verAnteriores ? '' : 'is-on'}" href="#/calendario"${verAnteriores ? '' : ' aria-current="true"'}>Próximos</a><a class="${verAnteriores ? 'is-on' : ''}" href="#/calendario?ver=anteriores"${verAnteriores ? ' aria-current="true"' : ''}>Anteriores</a></nav>
@@ -761,11 +783,108 @@ function renderRevision(state) {
   </div>`;
 }
 
+function renderPortalRoleSelect(contact, state) {
+  const uid = contact.auth_user_id;
+  if (!uid) return '';
+  const roles = portalRolesList(contact);
+  if (portalTierRoleLocked(roles)) {
+    const label = roles.includes('presidente') ? 'Presidencia' : 'Tesorería';
+    return `<span class="chip chip-plain" title="Este rol se asigna por administración">${escapeHtml(label)}</span>`;
+  }
+  const tier = portalTierFromRoles(roles);
+  const disabled = uid === state.userId || state.busy;
+  return `<label class="portal-role-field">
+    <span class="sl">Rol en el portal</span>
+    <select class="input portal-role-select" data-change-portal-role="${escapeHtml(uid)}" data-tier-current="${escapeHtml(tier)}"${disabled ? ' disabled' : ''} aria-label="Rol en el portal">
+      <option value="socio"${tier === 'socio' ? ' selected' : ''}>Socio</option>
+      <option value="mesa_directiva"${tier === 'mesa_directiva' ? ' selected' : ''}>Mesa directiva</option>
+    </select>
+  </label>`;
+}
+
+function renderAdminContactoRow(c, sid, state) {
+  const estado = contactoEstadoLabel(c.estado);
+  const chipClass = c.estado === 'activo' ? 'chip-ok' : c.estado === 'invitado' ? 'chip-warn' : 'chip-plain';
+  const faltaTel = !c.telefono ? `<span class="chip chip-warn">Falta teléfono</span>` : '';
+  const canInvite = c.estado === 'sin_invitar' && c.telefono && c.email;
+  const inviteBtn = canInvite
+    ? `<button type="button" class="btn btn-ghost" data-invite-contacto="${escapeHtml(c.contacto_id)}">Invitar</button>`
+    : '';
+  const removeBtn = c.auth_user_id
+    ? `<button type="button" class="btn btn-text" data-remove-usuario="${escapeHtml(sid)}|${escapeHtml(c.auth_user_id)}">Quitar</button>`
+    : '';
+  const phoneRow = renderPhoneRowAdmin({ telefono: c.telefono || '' });
+  const roleUi = c.auth_user_id ? renderPortalRoleSelect(c, state) : '';
+  return `<div class="set-row" style="flex-wrap:wrap;gap:8px;align-items:flex-start">
+    <div style="flex:1;min-width:200px">
+      <div class="sv">Miembro #${escapeHtml(String(c.posicion || ''))} · ${escapeHtml(c.nombre || c.email || '')}</div>
+      <div class="muted small">${escapeHtml(c.email || '')}</div>
+      <div class="chip-row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+        <span class="chip ${chipClass}">${escapeHtml(estado)}</span>
+        ${faltaTel}
+      </div>
+    </div>
+    ${phoneRow}
+    ${roleUi}
+    <div class="btn-row" style="display:flex;flex-wrap:wrap;gap:8px">${inviteBtn}${removeBtn}</div>
+  </div>`;
+}
+
+function renderPhoneRowAdmin(u) {
+  const e164 = u.telefono || '';
+  const wa = waMeUrl(e164);
+  const display = e164 ? formatPhoneDisplay(e164) : '';
+  if (!e164) {
+    return `<span class="chip chip-warn">Sin teléfono</span>`;
+  }
+  return `<span class="phone-admin">
+    <span class="sv">${escapeHtml(display)}</span>
+    <button type="button" class="btn btn-text" data-copy-phone="${escapeHtml(e164)}">Copiar</button>
+    ${wa ? `<a class="btn btn-text" href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
+  </span>`;
+}
+
+function renderPhoneGate(state) {
+  if (!state.phoneGate || hasStoredPhone(state.perfil)) return '';
+  return `<div class="scrim phone-gate-scrim" role="presentation"></div>
+  <section class="drawer phone-gate anim" role="dialog" aria-modal="true" aria-labelledby="phone-gate-t">
+    <div class="drawer-head"><h2 class="dt" id="phone-gate-t">Agregue su WhatsApp</h2></div>
+    <div class="drawer-body">
+      <p>Antes de continuar, indíquenos el celular con el que usa WhatsApp. La Sección lo usa para agregarle al grupo de socios.</p>
+      ${alertBox(state.phoneGateError)}
+      <form id="phone-required-form" class="portal-form" novalidate>
+        <div class="field">
+          <label for="phone-gate-input">Teléfono (WhatsApp)</label>
+          <input class="input" id="phone-gate-input" name="telefono" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="10 dígitos" maxlength="20">
+          <span class="hint">Lo usamos para agregarle al grupo de WhatsApp de la Sección.</span>
+        </div>
+        <button class="btn btn-cta btn-lg btn-block" type="submit"${state.busy ? ' disabled' : ''}>Guardar y continuar</button>
+      </form>
+    </div>
+  </section>`;
+}
+
+function phoneFieldMarkup({ telefono, inputId = 'telefono', formId = 'phone-form', open = false }) {
+  const display = telefono ? formatPhoneDisplay(telefono) : '';
+  const national = String(telefono || '').match(/^\+52(\d{10})$/)?.[1] || '';
+  return `<div class="set-row${open ? ' is-open' : ''}"><span class="si">${svg('phone', 'ico-sm')}</span><div>
+      <div class="sl">Teléfono (WhatsApp)</div>
+      <div class="sv${telefono ? '' : ' muted'}" style="font-weight:500">${escapeHtml(display || 'Sin teléfono')}</div>
+      <p class="hint">Lo usamos para agregarle al grupo de WhatsApp de la Sección.</p>
+    </div><button type="button" class="act btn-text" data-toggle-phone>${telefono ? 'Editar' : 'Agregar'} ${svg('chevron', 'ico-xs')}</button>
+    <div class="expand"><form id="${formId}" class="portal-form" novalidate>
+      <label for="${inputId}">Teléfono (WhatsApp)</label>
+      <input class="input" id="${inputId}" name="telefono" type="tel" inputmode="numeric" autocomplete="tel" required value="${escapeHtml(national)}" placeholder="10 dígitos">
+      <span class="hint">Lo usamos para agregarle al grupo de WhatsApp de la Sección.</span>
+      <button class="btn btn-ghost" type="submit">Guardar teléfono</button>
+    </form></div></div>`;
+}
+
 function renderCuentaSheet(state) {
   const socio = socioPrincipal(state);
   const roles = state.roles || [];
   const chip = roleChipLabel(roles) || '';
-  const perfiles = state.perfiles || {};
+  const perfiles = state.perfil || state.perfiles || {};
   const telefono = perfiles.telefono || perfiles.phone || '';
   const usuarios = state.usuariosRestaurante || [];
   const count = usuarios.length;
@@ -780,9 +899,19 @@ function renderCuentaSheet(state) {
     ? `<p class="set-group-title">Usuarios del restaurante <span class="chip chip-plain">${count} de 2</span></p>
       <div class="set-group">${userRows}${slotFree}<p class="small muted">Cada restaurante puede tener hasta 2 usuarios. Para cambiar uno, escriba a la Sección.</p></div>`
     : '';
-  const adminList = canManageUsuarios(roles) && (state.restaurantesUsuarios || []).length
-    ? `<p class="set-group-title">Restaurantes (presidencia)</p><ul class="admin-users">${state.restaurantesUsuarios.map((r) => `<li>${escapeHtml(r.nombre || r.restaurante || '')} · ${escapeHtml(String(r.usuarios ?? ''))} usuarios</li>`).join('')}</ul>`
-    : '';
+  const adminList = canManageUsuarios(roles)
+    ? `<p class="set-group-title">Usuarios por restaurante (mesa directiva)</p>
+      <p class="hint">Hasta 2 usuarios por ficha. Invite desde el roster; cambie el rol del portal con confirmación.</p>
+      ${(state.restaurantesUsuarios || []).map((r) => {
+    const sid = r.socio_id || r.id;
+    const contactos = Array.isArray(r.contactos) ? r.contactos : [];
+    const linked = contactos.filter((c) => c.auth_user_id).length;
+    const rows = contactos.length
+      ? contactos.map((c) => renderAdminContactoRow(c, sid, state)).join('')
+      : `<p class="small muted">Sin contactos en el roster. Use el script de importación.</p>`;
+    return `<div class="set-group" style="margin-bottom:12px"><p class="small"><strong>${escapeHtml(r.nombre || '')}</strong> · ${linked} de 2 usuarios vinculados</p>${rows}</div>`;
+  }).join('')}${alertBox(state.cuentaError)}${noticeBox(state.cuentaNote)}`
+    : `${alertBox(state.cuentaError)}${noticeBox(state.cuentaNote)}`;
   return `<div class="scrim anim" data-sheet-close></div>
   <section class="drawer anim" role="dialog" aria-modal="true" aria-labelledby="cuenta-t">
     <div class="grabber"></div>
@@ -793,7 +922,7 @@ function renderCuentaSheet(state) {
       <p class="set-group-title">Datos de acceso</p>
       <div class="set-group">
         <div class="set-row"><span class="si">${svg('mail', 'ico-sm')}</span><div><div class="sl">Correo</div><div class="sv">${escapeHtml(state.userEmail || '')}</div><p class="hint">Para cambiarlo, escriba a la Sección.</p></div></div>
-        <div class="set-row"><span class="si">${svg('phone', 'ico-sm')}</span><div><div class="sl">Teléfono</div><div class="sv${telefono ? '' : ' muted'}" style="font-weight:500">${escapeHtml(telefono || 'Sin teléfono')}</div></div><span class="act">${telefono ? 'Editar' : 'Agregar'} ${svg('chevron', 'ico-xs')}</span></div>
+        ${phoneFieldMarkup({ telefono, open: state.phoneOpen })}
         <details class="set-row">
           <summary><span class="si">${svg('lock', 'ico-sm')}</span><div><div class="sl">Contraseña · opcional</div><div class="sv">Entra con el código del correo</div></div></summary>
           <div class="expand">
@@ -866,6 +995,7 @@ function renderApp(state) {
     <main class="main" id="contenido">${renderMainSection(state, route)}</main>
     ${shellTabbar(state, page)}
     ${sheets.join('')}
+    ${renderPhoneGate(state)}
   </body>`;
 }
 

@@ -19,6 +19,29 @@ import {
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
 import { captureDecideDrafts, escapeHtml, renderPortal } from '../site/assets/portal/view.mjs';
+import {
+  estadoMembresiaAnio,
+  historialRenovacionMeta,
+  shouldShowHistorialFecha,
+} from '../site/assets/portal/membership.mjs';
+import {
+  canAccessRoute,
+  normalizeRoute,
+  parseHash,
+  showSocio,
+} from '../site/assets/portal/routes.mjs';
+import {
+  validateMexicanMobile,
+  hasStoredPhone,
+  waMeUrl,
+} from '../site/assets/portal/phone.mjs';
+import {
+  esMesaDirectiva,
+  canEditEventos,
+  canManageUsuarios,
+  portalTierFromRoles,
+  portalTierRoleLocked,
+} from '../site/assets/portal/helpers.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOCIO = '11111111-1111-4111-8111-111111111111';
@@ -542,6 +565,135 @@ test('el deep link paso=codigo abre invitación sin sendCode', () => {
     assert.match(tpl, /urlquery/);
     assert.doesNotMatch(tpl, /paso=codigo&email=\{\{ \.Email \}\}/);
   }
+});
+
+test('membresía activa muestra Pagado sin fecha en 2026', () => {
+  const st = {
+    membresias: [{ socioId: SOCIO, anio: 2026, estado: 'activa' }],
+    renovaciones: [{
+      id: 'r1',
+      socioId: SOCIO,
+      anio: 2026,
+      fecha: '2026-03-01',
+      reportado: 1200,
+      estado: 'aprobada',
+    }],
+  };
+  const est = estadoMembresiaAnio(st, SOCIO, 2026);
+  assert.equal(est.word, 'Pagado');
+  assert.equal(est.hidePaymentDatesForYear, true);
+  assert.equal(shouldShowHistorialFecha(st, SOCIO, 2026), false);
+  const hist = historialRenovacionMeta(st.renovaciones[0], st);
+  assert.equal(hist.showFecha, false);
+});
+
+test('sin membresía muestra Sin registro y vencida usa su etiqueta', () => {
+  assert.equal(estadoMembresiaAnio({ membresias: [], renovaciones: [] }, SOCIO, 2027).word, 'Sin registro');
+  assert.equal(
+    estadoMembresiaAnio({ membresias: [{ socioId: SOCIO, anio: 2026, estado: 'vencida' }], renovaciones: [] }, SOCIO, 2026).word,
+    'Vencida',
+  );
+});
+
+test('rutas y visibilidad por rol', () => {
+  const socioState = { roles: ['socio'], socios: [{ id: SOCIO }], staff: false };
+  assert.equal(canAccessRoute(parseHash('#/revision'), socioState), false);
+  assert.equal(canAccessRoute(parseHash('#/cuotas'), socioState), true);
+  assert.equal(normalizeRoute(parseHash('#/revision'), socioState).section, 'inicio');
+  const staff = { roles: ['tesorero'], socios: [], staff: true };
+  assert.equal(canAccessRoute(parseHash('#/revision'), staff), true);
+  assert.equal(showSocio({ roles: ['admin_lectura'], socios: [] }), false);
+  const mesa = { roles: ['mesa_directiva', 'socio'], socios: [], staff: true };
+  assert.equal(esMesaDirectiva(mesa.roles), true);
+  assert.equal(canEditEventos(mesa.roles), true);
+  assert.equal(canManageUsuarios(mesa.roles), true);
+  assert.equal(esMesaDirectiva(['socio']), false);
+  assert.equal(portalTierFromRoles(['socio']), 'socio');
+  assert.equal(portalTierFromRoles(['mesa_directiva', 'socio']), 'mesa_directiva');
+  assert.equal(portalTierRoleLocked(['presidente']), true);
+});
+
+test('teléfono WhatsApp: validación y almacenamiento E.164', () => {
+  const ok = validateMexicanMobile('614 123 4567');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.e164, '+526141234567');
+  assert.equal(validateMexicanMobile('526141234567').e164, '+526141234567');
+  assert.equal(validateMexicanMobile('123').ok, false);
+  assert.equal(validateMexicanMobile('').ok, false);
+  assert.equal(hasStoredPhone({ telefono: '+526141234567' }), true);
+  assert.equal(hasStoredPhone({ telefono: '6141234567' }), false);
+  assert.equal(waMeUrl('+526141234567'), 'https://wa.me/526141234567');
+});
+
+test('falta teléfono muestra aviso obligatorio al entrar', () => {
+  const html = renderPortal({
+    screen: 'app',
+    phoneGate: true,
+    phoneGateError: '',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda', esSocioBase: false }],
+    membresias: [],
+    renovaciones: [],
+    hoy: '2026-11-19',
+    staff: false,
+    pendientes: [],
+    perfil: { nombre: '', telefono: '' },
+    eventos: [],
+    informacion: {},
+  });
+  assert.match(html, /phone-required-form/);
+  assert.match(html, /Teléfono \(WhatsApp\)/);
+  assert.match(html, /grupo de WhatsApp de la Sección/);
+  assert.doesNotMatch(html, /data-sheet-close/);
+  const saved = renderPortal({
+    screen: 'app',
+    phoneGate: false,
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda', esSocioBase: false }],
+    perfil: { telefono: '+526141234567' },
+    hoy: '2026-11-19',
+    staff: false,
+    eventos: [],
+    informacion: {},
+  });
+  assert.doesNotMatch(saved, /phone-required-form/);
+});
+
+test('shell v2 pinta menú y oculta cuotas sin ficha', () => {
+  const html = renderPortal({
+    screen: 'app',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda', esSocioBase: false }],
+    membresias: [{ socioId: SOCIO, anio: 2026, estado: 'activa' }],
+    renovaciones: [],
+    hoy: '2026-11-19',
+    staff: false,
+    pendientes: [],
+    eventos: [],
+    informacion: { avisos: { destacado: null, anteriores: [] }, requisitos: [], proveedores: [], documentos: [], whatsapp: null },
+  });
+  assert.match(html, /aria-label="Menú del portal"/);
+  assert.match(html, /#\/cuotas/);
+  assert.match(html, /Pagado/);
+  const consulta = renderPortal({
+    screen: 'app',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'c@example.test',
+    roles: ['admin_lectura'],
+    socios: [],
+    staff: true,
+    pendientes: [],
+    hoy: '2026-11-19',
+    eventos: [],
+    informacion: {},
+  });
+  assert.doesNotMatch(consulta, /href="#\/cuotas"/);
 });
 
 test('el repo no guarda la service role ni abre otros origenes', () => {

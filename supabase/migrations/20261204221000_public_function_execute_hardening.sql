@@ -9,7 +9,8 @@ DECLARE
     'public.calcular_monto_esperado(uuid, date, integer)',
     'public.listar_usuarios_restaurante(uuid)',
     'public.listar_restaurantes_con_usuarios()',
-    'public.contacto_estado(timestamptz, uuid, timestamptz)'
+    'public.contacto_estado(timestamptz, uuid, timestamptz)',
+    'public.cambiar_rol_portal_usuario(uuid, text)'
   ];
   entry text;
 BEGIN
