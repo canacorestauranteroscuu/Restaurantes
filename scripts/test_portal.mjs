@@ -17,6 +17,7 @@ import {
   validateFechaPago,
   validatePassword,
 } from '../site/assets/portal/validate.mjs';
+import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
 import { captureDecideDrafts, escapeHtml, renderPortal } from '../site/assets/portal/view.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -492,6 +493,50 @@ test('la corrección del tesorero sobrevive al redibujado', () => {
   assert.match(html, /value="900"/);
   assert.match(html, /Cuota de octubre/);
   assert.match(html, /necesita un motivo/);
+});
+
+test('el deep link paso=codigo abre invitación sin sendCode', () => {
+  const ok = parseCodeDeepLink(new URLSearchParams('paso=codigo&email=socio%40example.test'));
+  assert.deepEqual(ok, { ok: true, email: 'socio@example.test', strip: true });
+
+  const badEmail = parseCodeDeepLink(new URLSearchParams('paso=codigo&email=no-es-correo'));
+  assert.equal(badEmail.ok, false);
+  assert.equal(badEmail.strip, true);
+  assert.equal(badEmail.invalidEmail, true);
+
+  const missing = parseCodeDeepLink(new URLSearchParams('paso=codigo'));
+  assert.equal(missing.ok, false);
+  assert.equal(missing.strip, true);
+
+  const other = parseCodeDeepLink(new URLSearchParams('paso=login&email=a%40b.co'));
+  assert.equal(other.ok, false);
+  assert.equal(other.strip, false);
+
+  const app = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(app, /parseCodeDeepLink/);
+  assert.match(app, /stripCodeDeepLinkFromHistory/);
+  assert.match(app, /applyInviteCodeDeepLink/);
+  const bootBlock = app.slice(app.indexOf('async function boot'), app.indexOf('function socioById'));
+  assert.match(bootBlock, /applyInviteCodeDeepLink\(\)/);
+  assert.doesNotMatch(bootBlock, /sendCode/);
+
+  const xss = renderPortal({
+    screen: 'code',
+    email: 'a+<script>@example.test',
+    codePrompt: 'invite',
+  });
+  assert.match(xss, /a\+&lt;script&gt;@example\.test/);
+  assert.doesNotMatch(xss, /<script>/);
+
+  const inviteTpl = readFileSync(join(root, 'supabase/templates/invite.html'), 'utf8');
+  const magicTpl = readFileSync(join(root, 'supabase/templates/magic_link.html'), 'utf8');
+  for (const tpl of [inviteTpl, magicTpl]) {
+    assert.match(tpl, /Ingresar mi código/);
+    assert.match(tpl, /\{\{ \.Token \}\}/);
+    assert.match(tpl, /paso=codigo/);
+    assert.match(tpl, /urlquery/);
+    assert.doesNotMatch(tpl, /paso=codigo&email=\{\{ \.Email \}\}/);
+  }
 });
 
 test('el repo no guarda la service role ni abre otros origenes', () => {

@@ -276,6 +276,20 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   await page.getByRole('link', { name: 'Socios' }).first().waitFor();
   assert.equal(await page.locator('#spinBtn').count(), 1);
 
+  await page.goto(
+    `${base}/portal/?paso=codigo&email=${encodeURIComponent('invitado@example.test')}`,
+    { waitUntil: 'domcontentloaded' },
+  );
+  await page.getByRole('heading', { name: 'Ingrese su código' }).waitFor();
+  await page.getByText(/correo de invitación/).waitFor();
+  await page.getByText('invitado@example.test').waitFor();
+  assert.equal(new URL(page.url()).search, '');
+  assert.equal(await page.locator('#code').inputValue(), '');
+
+  await page.goto(`${base}/portal/?paso=codigo&email=correo-invalido`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
+  assert.equal(new URL(page.url()).search, '');
+
   await page.goto(`${base}/portal/`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
   await page.screenshot({ path: join(shotDir, 'portal_login_desktop.png'), fullPage: true });
