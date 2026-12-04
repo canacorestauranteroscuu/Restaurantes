@@ -160,6 +160,9 @@ CREATE POLICY socio_contactos_delete_staff ON public.socio_contactos
 FOR DELETE TO authenticated
 USING ((SELECT private.es_mesa_directiva()));
 
+DROP FUNCTION IF EXISTS public.listar_usuarios_restaurante(uuid);
+DROP FUNCTION IF EXISTS public.listar_restaurantes_con_usuarios();
+
 CREATE OR REPLACE FUNCTION public.listar_usuarios_restaurante(p_socio_id uuid)
 RETURNS TABLE (
   contacto_id uuid,

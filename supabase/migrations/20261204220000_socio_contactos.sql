@@ -85,6 +85,9 @@ $$;
 REVOKE ALL ON FUNCTION public.contacto_estado(timestamptz, uuid, timestamptz) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.contacto_estado(timestamptz, uuid, timestamptz) TO authenticated;
 
+DROP FUNCTION IF EXISTS public.listar_usuarios_restaurante(uuid);
+DROP FUNCTION IF EXISTS public.listar_restaurantes_con_usuarios();
+
 CREATE OR REPLACE FUNCTION public.listar_usuarios_restaurante(p_socio_id uuid)
 RETURNS TABLE (
   contacto_id uuid,
