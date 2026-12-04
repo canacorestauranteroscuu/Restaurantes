@@ -158,11 +158,13 @@ async function installApi(page) {
     if (path.includes('/rest/v1/eventos')) {
       return json(route, []);
     }
-    if (path.includes('/rest/v1/perfiles_portal')) {
+    if (path.includes('/rest/v1/socio_contactos')) {
       if (req.method() === 'GET') {
         return json(route, { nombre: 'Socio prueba', telefono: '+526141234567' });
       }
-      return json(route, {});
+      if (req.method() === 'PATCH' || req.method() === 'POST') {
+        return json(route, {});
+      }
     }
     if (path.includes('/rpc/listar_usuarios_restaurante')) {
       return json(route, [{ user_id: USER, email: mode.email || 'socio@example.test', nombre: '', telefono: '+526141234567' }]);
@@ -437,6 +439,8 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.equal(await page.getByText('Abriendo su sesión').count(), 0);
   assert.equal(await page.locator('#retry-home').isDisabled(), false);
   await page.getByRole('button', { name: 'Reintentar' }).click();
+  await page.locator('aside[aria-label="Menú del portal"]').waitFor({ timeout: 15000 });
+  await page.goto(`${base}/portal/#/revision`, { waitUntil: 'domcontentloaded' });
   await page.getByText('Puede consultar la cola.').waitFor();
 
   await context.close();
