@@ -188,6 +188,7 @@ root.addEventListener('submit', async (event) => {
     }
     state.email = result.email;
     state.screen = 'code';
+    state.codePrompt = 'sent';
     state.error = '';
     startTimer();
     paint();
@@ -358,8 +359,10 @@ root.addEventListener('click', async (event) => {
     }
     state.email = email.email;
     state.screen = 'code';
+    state.codePrompt = 'invite';
     state.error = '';
-    startTimer();
+    stopTimer();
+    state.secondsLeft = 0;
     paint();
     return;
   }
@@ -367,6 +370,7 @@ root.addEventListener('click', async (event) => {
     stopTimer();
     state.screen = 'login';
     state.error = '';
+    state.codePrompt = '';
     state.secondsLeft = 0;
     paint();
     return;
@@ -379,6 +383,7 @@ root.addEventListener('click', async (event) => {
       paint();
       return;
     }
+    state.codePrompt = 'sent';
     state.error = '';
     startTimer();
     paint();

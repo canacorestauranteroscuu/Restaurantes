@@ -288,6 +288,12 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   await page.reload({ waitUntil: 'domcontentloaded' });
 
   await page.locator('#email').fill('invitado@example.test');
+  await page.getByRole('button', { name: 'Ya tengo un código' }).click();
+  await page.getByRole('heading', { name: 'Ingrese su código' }).waitFor();
+  await page.getByText(/correo de invitación/).waitFor();
+  assert.equal(await page.locator('#resend').isDisabled(), false);
+  await page.getByRole('button', { name: 'Usar otro correo' }).click();
+  await page.locator('#email').fill('invitado@example.test');
   await page.getByRole('button', { name: 'Enviar código' }).click();
   await page.getByRole('heading', { name: 'Revise su correo' }).waitFor();
   assert.equal(await page.locator('#resend').isDisabled(), true);

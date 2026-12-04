@@ -280,8 +280,9 @@ test('el login muestra Ya tengo un código y no llama sendCode en esa ruta', () 
   const app = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
   const haveCodeBlock = app.slice(app.indexOf("btn.id === 'have-code'"), app.indexOf("btn.id === 'change-email'"));
   assert.match(haveCodeBlock, /validateEmail/);
-  assert.match(haveCodeBlock, /startTimer/);
+  assert.match(haveCodeBlock, /codePrompt = 'invite'/);
   assert.doesNotMatch(haveCodeBlock, /sendCode/);
+  assert.doesNotMatch(haveCodeBlock, /startTimer/);
 });
 
 test('la cola marca el pago propio y solo abre https del proyecto', async () => {
@@ -423,6 +424,8 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
   assert.match(renderPortal({ screen: 'login' }), /Enviar código/);
   assert.match(renderPortal({ screen: 'login' }), /Ya tengo un código/);
   assert.match(renderPortal({ screen: 'code', email: 'a@example.test', secondsLeft: 30 }), /Reenviar código/);
+  assert.match(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /correo de invitación/);
+  assert.doesNotMatch(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /le enviamos un código/);
   const fallo = renderPortal({ screen: 'load-error', error: 'No pudimos cargar su información.', busy: false });
   assert.match(fallo, /Reintentar/);
   assert.match(fallo, /No pudimos cargar su información/);
