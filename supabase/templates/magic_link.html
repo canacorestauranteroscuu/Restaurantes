@@ -1,4 +1,8 @@
-<h2>Código de acceso</h2>
-<p>Entra a sercanaco.com con este código de 6 dígitos:</p>
-<p><strong>{{ .Token }}</strong></p>
+<h2>Código de acceso a sercanaco.com</h2>
+<p>Entra al portal de socios con este código de 6 dígitos:</p>
+<p style="font-size: 24px; letter-spacing: 0.2em;"><strong>{{ .Token }}</strong></p>
+<p>
+  <a href="https://sercanaco.com/portal/?paso=codigo&amp;email={{ .Email | urlquery }}" style="display: inline-block; padding: 12px 20px; background: #1a4d2e; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600;">Ingresar mi código</a>
+</p>
+<p>El enlace abre el portal con tu correo listo; solo escribe el código de arriba.</p>
 <p>Si no pediste este código, ignora el mensaje. El alta pública está cerrada: solo cuentas invitadas.</p>

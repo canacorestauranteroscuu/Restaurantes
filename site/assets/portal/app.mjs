@@ -3,6 +3,7 @@ import { createPortalApi } from './api.mjs';
 import { anioSugerido, aniosPermitidos, hoyChihuahua, montoEsperado, tipoMembresia } from './money.mjs';
 import { RESEND_SECONDS, parseMonto, validateEmail } from './validate.mjs';
 import { motivoNecesario } from './errors.mjs';
+import { parseCodeDeepLink, stripCodeDeepLinkFromHistory } from './deepLink.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 
 const root = document.getElementById('portal-root');
@@ -108,14 +109,28 @@ async function reloadHome() {
   return true;
 }
 
+function applyInviteCodeDeepLink(deep) {
+  if (!deep.ok) return false;
+  state.screen = 'code';
+  state.email = deep.email;
+  state.codePrompt = 'invite';
+  state.error = '';
+  state.secondsLeft = 0;
+  stopTimer();
+  return true;
+}
+
 async function boot() {
   state.screen = 'loading';
   state.busy = true;
   state.error = '';
   paint();
   try {
+    const deep = parseCodeDeepLink(new URLSearchParams(window.location.search));
+    if (deep.strip) stripCodeDeepLinkFromHistory();
     const { data } = await client.auth.getSession();
     if (!data?.session) {
+      if (applyInviteCodeDeepLink(deep)) return;
       state.screen = 'login';
       return;
     }
