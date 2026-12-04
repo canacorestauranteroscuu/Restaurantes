@@ -19,6 +19,9 @@ AS $$
   );
 $$;
 
+REVOKE ALL ON FUNCTION private.puede_aprobar() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.puede_aprobar() TO authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Audit: cambios de rol portal (tier socio / mesa_directiva)
 -- ---------------------------------------------------------------------------

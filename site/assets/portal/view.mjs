@@ -8,6 +8,7 @@ import {
   staffRevisionLabel,
   roleChipLabel,
   hashFor,
+  parseHash,
   normalizeRoute,
   DEFAULT_ROUTE,
 } from './routes.mjs';

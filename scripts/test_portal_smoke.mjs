@@ -124,7 +124,11 @@ async function installApi(page) {
     if (path.endsWith('/verify')) {
       return json(route, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
     }
-    if (path.endsWith('/user')) return json(route, userOf(mode.email || 'socio@example.test'));
+    if (path.endsWith('/user')) {
+      const user = userOf(mode.email || 'socio@example.test');
+      if (req.method() === 'GET') return json(route, user);
+      return json(route, { user });
+    }
     if (path.endsWith('/logout')) return route.fulfill({ status: 204, body: '' });
     if (path.includes('/token')) {
       return json(route, {
@@ -430,13 +434,14 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.equal(await page.locator('button[value="aprobar"]').count(), 0);
   await page.screenshot({ path: join(shotDir, 'portal_admin_lectura.png'), fullPage: true });
   await page.locator('a[href="#/cuenta"]').first().click();
-  await page.locator('summary').click();
+  await page.getByRole('heading', { name: 'Tu cuenta' }).waitFor();
+  await page.locator('[data-toggle-password]').click();
   await page.locator('#password').fill('corta');
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
   await page.getByText('al menos 10 caracteres').waitFor();
   await page.locator('#password').fill('Abcdefghij1!');
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
-  await page.getByText('La próxima vez también puede entrar').waitFor();
+  await page.getByText(/próxima vez también puedes entrar/).waitFor();
 
   mode.failHome = 1;
   await page.reload({ waitUntil: 'domcontentloaded' });
