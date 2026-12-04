@@ -266,3 +266,10 @@ BEGIN
   ORDER BY s.nombre;
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.listar_usuarios_restaurante(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.listar_restaurantes_con_usuarios() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.cambiar_rol_portal_usuario(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.listar_usuarios_restaurante(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.listar_restaurantes_con_usuarios() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.cambiar_rol_portal_usuario(uuid, text) TO authenticated;
