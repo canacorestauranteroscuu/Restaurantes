@@ -113,7 +113,7 @@ run_psql() {
     psql -v ON_ERROR_STOP=1 -d "$DB_NAME" "$@"
   fi
 }
-run_psql -c "INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-0000000000c1','c1@example.test'),('00000000-0000-4000-8000-0000000000c2','c2@example.test'); INSERT INTO public.socios (id, nombre) VALUES ('10000000-0000-4000-8000-0000000000cc','Fonda Carrera'); INSERT INTO public.cuentas_socio (socio_id, user_id) VALUES ('10000000-0000-4000-8000-0000000000cc','00000000-0000-4000-8000-0000000000c1');"
+run_psql -c "INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-0000000000c1','c1@example.test'),('00000000-0000-4000-8000-0000000000c2','c2@example.test'); INSERT INTO public.socios (id, nombre, slug) VALUES ('10000000-0000-4000-8000-0000000000cc','Fonda Carrera','fonda-carrera'); INSERT INTO public.cuentas_socio (socio_id, user_id) VALUES ('10000000-0000-4000-8000-0000000000cc','00000000-0000-4000-8000-0000000000c1');"
 # Cualquiera de las dos sesiones puede perder el candado y salir con error.
 # El invariante es el conteo final, no qué sesión gana.
 set +e

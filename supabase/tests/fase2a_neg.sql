@@ -47,8 +47,8 @@ END $$;
 RESET ROLE;
 
 -- H1: tesorero que también es socio de una ficha.
-INSERT INTO public.socios (id, nombre, es_socio_base)
-VALUES ('10000000-0000-4000-8000-000000000009', 'Fonda del Tesorero', false);
+INSERT INTO public.socios (id, nombre, es_socio_base, slug)
+VALUES ('10000000-0000-4000-8000-000000000009', 'Fonda del Tesorero', false, 'fonda-del-tesorero');
 INSERT INTO public.usuario_roles (user_id, rol)
 VALUES ('00000000-0000-4000-8000-0000000000b1', 'socio');
 INSERT INTO public.cuentas_socio (socio_id, user_id)
@@ -104,8 +104,8 @@ INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-4000-8000-0000000000c0', 'historial@example.test');
 INSERT INTO public.usuario_roles (user_id, rol)
 VALUES ('00000000-0000-4000-8000-0000000000c0', 'socio');
-INSERT INTO public.socios (id, nombre, es_socio_base)
-VALUES ('10000000-0000-4000-8000-000000000008', 'Fonda Con Historial', false);
+INSERT INTO public.socios (id, nombre, es_socio_base, slug)
+VALUES ('10000000-0000-4000-8000-000000000008', 'Fonda Con Historial', false, 'fonda-con-historial');
 INSERT INTO public.cuentas_socio (socio_id, user_id)
 VALUES (
   '10000000-0000-4000-8000-000000000008',
@@ -184,8 +184,8 @@ INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-4000-8000-0000000000c5', 'bajo@example.test');
 INSERT INTO public.usuario_roles (user_id, rol)
 VALUES ('00000000-0000-4000-8000-0000000000c5', 'socio');
-INSERT INTO public.socios (id, nombre)
-VALUES ('10000000-0000-4000-8000-000000000007', 'Fonda Pago Corto');
+INSERT INTO public.socios (id, nombre, slug)
+VALUES ('10000000-0000-4000-8000-000000000007', 'Fonda Pago Corto', 'fonda-pago-corto');
 INSERT INTO public.cuentas_socio (socio_id, user_id)
 VALUES (
   '10000000-0000-4000-8000-000000000007',
@@ -245,8 +245,8 @@ INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-4000-8000-0000000000c6', 'fecha@example.test');
 INSERT INTO public.usuario_roles (user_id, rol)
 VALUES ('00000000-0000-4000-8000-0000000000c6', 'socio');
-INSERT INTO public.socios (id, nombre)
-VALUES ('10000000-0000-4000-8000-000000000006', 'Fonda Fecha');
+INSERT INTO public.socios (id, nombre, slug)
+VALUES ('10000000-0000-4000-8000-000000000006', 'Fonda Fecha', 'fonda-fecha');
 INSERT INTO public.cuentas_socio (socio_id, user_id)
 VALUES (
   '10000000-0000-4000-8000-000000000006',
@@ -437,8 +437,8 @@ RESET ROLE;
 
 -- Un solo redondeo: 1000 * 11 / 12 = 916.67. Socio sin historial, así que es alta.
 INSERT INTO public.cuota_anual (anio, monto) VALUES (2028, 1000);
-INSERT INTO public.socios (id, nombre)
-VALUES ('10000000-0000-4000-8000-000000000005', 'Fonda Redondeo');
+INSERT INTO public.socios (id, nombre, slug)
+VALUES ('10000000-0000-4000-8000-000000000005', 'Fonda Redondeo', 'fonda-redondeo');
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000b1', false);
 DO $$
@@ -502,8 +502,8 @@ RESET ROLE;
 -- L1: mover una tercera cuenta hacia un socio que ya tiene dos.
 INSERT INTO auth.users (id, email)
 VALUES ('00000000-0000-4000-8000-0000000000c3', 'tercero@example.test');
-INSERT INTO public.socios (id, nombre)
-VALUES ('10000000-0000-4000-8000-00000000000d', 'Fonda Puente');
+INSERT INTO public.socios (id, nombre, slug)
+VALUES ('10000000-0000-4000-8000-00000000000d', 'Fonda Puente', 'fonda-puente');
 INSERT INTO public.cuentas_socio (socio_id, user_id)
 VALUES (
   '10000000-0000-4000-8000-00000000000d',
@@ -558,8 +558,8 @@ RESET ROLE;
 
 -- R1: una fecha posterior a hoy en Chihuahua no se inserta ni se aprueba.
 -- El caso del review (alta 2027-12-01 por 100) cae aquí mientras esa fecha no llegue.
-INSERT INTO public.socios (id, nombre)
-VALUES ('10000000-0000-4000-8000-000000000004', 'Fonda Futura');
+INSERT INTO public.socios (id, nombre, slug)
+VALUES ('10000000-0000-4000-8000-000000000004', 'Fonda Futura', 'fonda-futura');
 
 DO $$
 DECLARE
