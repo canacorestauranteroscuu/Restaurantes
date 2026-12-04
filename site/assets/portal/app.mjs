@@ -359,6 +359,7 @@ root.addEventListener('click', async (event) => {
     state.email = email.email;
     state.screen = 'code';
     state.error = '';
+    startTimer();
     paint();
     return;
   }

@@ -55,12 +55,6 @@ export function createPortalApi(client, deps = {}) {
     async verifyCode(email, rawCode) {
       const code = validateCode(rawCode);
       if (!code.ok) return fail(code.error);
-      const { error: inviteError } = await client.auth.verifyOtp({
-        email,
-        token: code.code,
-        type: 'invite',
-      });
-      if (!inviteError) return { ok: true };
       const { error } = await client.auth.verifyOtp({
         email,
         token: code.code,

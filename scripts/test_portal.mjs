@@ -96,10 +96,8 @@ test('el comprobante y la contraseña se validan antes de salir del navegador', 
 test('los errores de acceso no dicen si el correo existe', () => {
   assert.match(mapAuthError({ error_code: 'user_not_found', message: 'User not found' }, 'send'), /invitación/);
   assert.match(mapAuthError({ message: 'Signups not allowed' }, 'send'), /invitación/);
-  assert.match(
-    mapAuthError({ error_code: 'signup_disabled', message: 'Signups not allowed for otp' }, 'send'),
-  /Ya tengo un código/,
-  );
+  assert.match(mapAuthError({ error_code: 'signup_disabled', message: 'Signups not allowed for otp' }, 'send'), /invitación/);
+  assert.doesNotMatch(mapAuthError({ error_code: 'signup_disabled', message: 'Signups not allowed for otp' }, 'send'), /Ya tengo un código/);
   assert.doesNotMatch(mapAuthError({ message: 'User not found' }, 'send'), /no existe|not found/i);
   assert.match(mapAuthError({ error_code: 'over_request_rate_limit', message: 'too many' }, 'send'), /Demasiados intentos/);
   assert.match(mapAuthError({ code: 'otp_expired', message: 'Token has expired or is invalid' }, 'verify'), /venció/);
@@ -237,20 +235,19 @@ test('el codigo sale con shouldCreateUser false y la sesion se cierra', async ()
   assert.equal(seen[0].options.shouldCreateUser, false);
   const verified = await api.verifyCode(sent.email, '123456');
   assert.equal(verified.ok, true);
-  assert.equal(seen[1].type, 'invite');
+  assert.equal(seen[1].type, 'email');
   assert.equal((await api.signOut()).ok, true);
   assert.equal(seen[2], 'out');
   assert.equal((await api.setPassword('Abcdefghij1!')).ok, true);
   assert.equal((await api.setPassword('corta')).ok, false);
 });
 
-test('verifyCode prueba invite y cae a email', async () => {
+test('verifyCode usa un solo verifyOtp type email', async () => {
   const seen = [];
   const client = {
     auth: {
       verifyOtp: async (args) => {
         seen.push(args);
-        if (args.type === 'invite') return { error: { message: 'Token is invalid' } };
         return { error: null };
       },
     },
@@ -258,9 +255,8 @@ test('verifyCode prueba invite y cae a email', async () => {
   const api = createPortalApi(client);
   const ok = await api.verifyCode('socio@example.test', '123456');
   assert.equal(ok.ok, true);
-  assert.equal(seen.length, 2);
-  assert.equal(seen[0].type, 'invite');
-  assert.equal(seen[1].type, 'email');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].type, 'email');
 
   const failSeen = [];
   const failClient = {
@@ -274,7 +270,7 @@ test('verifyCode prueba invite y cae a email', async () => {
   const failed = await createPortalApi(failClient).verifyCode('socio@example.test', '123456');
   assert.equal(failed.ok, false);
   assert.match(failed.message, /no coincide/);
-  assert.equal(failSeen.length, 2);
+  assert.equal(failSeen.length, 1);
 });
 
 test('el login muestra Ya tengo un código y no llama sendCode en esa ruta', () => {
@@ -284,6 +280,7 @@ test('el login muestra Ya tengo un código y no llama sendCode en esa ruta', () 
   const app = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
   const haveCodeBlock = app.slice(app.indexOf("btn.id === 'have-code'"), app.indexOf("btn.id === 'change-email'"));
   assert.match(haveCodeBlock, /validateEmail/);
+  assert.match(haveCodeBlock, /startTimer/);
   assert.doesNotMatch(haveCodeBlock, /sendCode/);
 });
 
@@ -511,6 +508,6 @@ test('el repo no guarda la service role ni abre otros origenes', () => {
   assert.doesNotMatch(app, /localStorage\.setItem|sessionStorage/);
   const api = readFileSync(join(root, 'site/assets/portal/api.mjs'), 'utf8');
   assert.match(api, /shouldCreateUser: false/);
-  assert.match(api, /type: 'invite'/);
   assert.match(api, /type: 'email'/);
+  assert.doesNotMatch(api, /type: 'invite'/);
 });

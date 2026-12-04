@@ -29,11 +29,7 @@ export function mapAuthError(error, phase) {
       || text.includes('user_not_found')
     )
   ) {
-    const base = 'No pudimos enviar el código. El acceso es solo por invitación de la Sección.';
-    if (text.includes('signup_disabled') || text.includes('signups not allowed')) {
-      return `${base} Si ya recibió un código de invitación, use Ya tengo un código.`;
-    }
-    return base;
+    return 'No pudimos enviar el código. El acceso es solo por invitación de la Sección.';
   }
   if (phase === 'password' && (text.includes('weak') || text.includes('password'))) {
     return 'La contraseña no cumple la política del portal. Use al menos 10 caracteres, con mayúscula, minúscula, dígito y símbolo.';

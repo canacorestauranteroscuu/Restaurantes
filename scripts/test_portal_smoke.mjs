@@ -334,8 +334,9 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   await setSession(page, 'tesoreria@example.test');
   await page.getByRole('heading', { name: 'Pagos por revisar' }).waitFor();
   await page.getByText('otro firmante').waitFor();
-  await page.getByText('Lleva más de 24 horas').waitFor();
-  await page.getByText('Cocina Norte').waitFor();
+  const cocinaPendiente = page.locator('article.portal-ficha').filter({ hasText: 'Cocina Norte' });
+  await cocinaPendiente.getByText('Lleva más de 24 horas').waitFor();
+  await cocinaPendiente.waitFor();
   assert.equal(await page.locator('button[value="aprobar"]').count(), 1);
   assert.equal(seen.filter((line) => line.includes('/object/sign/')).length, 0);
   await page.screenshot({ path: join(shotDir, 'portal_admin_cola.png'), fullPage: true });
