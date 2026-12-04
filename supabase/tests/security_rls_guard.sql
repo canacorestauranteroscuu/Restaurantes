@@ -111,6 +111,89 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- (d) Views / matviews: anon or authenticated SELECT without underlying RLS on base tables is risky;
+  -- flag matviews/views in public with grants to anon/authenticated (require review).
+  FOR r IN
+    SELECT c.relname AS name, c.relkind,
+      array_remove(
+        ARRAY[
+          CASE WHEN has_table_privilege('anon', c.oid, 'SELECT') THEN 'anon' END,
+          CASE WHEN has_table_privilege('authenticated', c.oid, 'SELECT') THEN 'authenticated' END
+        ],
+        NULL
+      ) AS grantees
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('v', 'm')
+      AND (
+        has_table_privilege('anon', c.oid, 'SELECT')
+        OR has_table_privilege('authenticated', c.oid, 'SELECT')
+      )
+    ORDER BY 1
+  LOOP
+    IF coalesce(array_length(r.grantees, 1), 0) > 0
+      AND NOT EXISTS (SELECT 1 FROM _appsec_view_allowlist v WHERE v.view_name = r.name)
+    THEN
+      lines := array_append(
+        lines,
+        format('[view/matview grant] public.%I (%s) grants to {%s}', r.name, r.relkind, array_to_string(r.grantees, ', '))
+      );
+    END IF;
+  END LOOP;
+
+  -- (e) TRUNCATE grants to anon/authenticated on public tables.
+  FOR r IN
+    SELECT c.relname AS name
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r', 'p')
+      AND (
+        has_table_privilege('anon', c.oid, 'TRUNCATE')
+        OR has_table_privilege('authenticated', c.oid, 'TRUNCATE')
+      )
+    ORDER BY 1
+  LOOP
+    lines := array_append(lines, format('[TRUNCATE grant] public.%I', r.name));
+  END LOOP;
+
+  -- (f) RLS policies explicitly TO anon on public tables.
+  FOR r IN
+    SELECT DISTINCT tablename AS name, policyname
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND roles @> ARRAY['anon']::name[]
+    ORDER BY 1, 2
+  LOOP
+    lines := array_append(lines, format('[policy TO anon] public.%I policy %I', r.name, r.policyname));
+  END LOOP;
+
+  -- (g) SECURITY DEFINER public functions executable by authenticated must be allowlisted.
+  FOR r IN
+    SELECT
+      p.oid,
+      p.proname,
+      pg_get_function_identity_arguments(p.oid) AS args
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prokind = 'f'
+      AND p.prosecdef
+      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+    ORDER BY p.proname, pg_get_function_identity_arguments(p.oid)
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM _appsec_definer_function_allowlist a
+      WHERE a.func_signature = format('public.%I(%s)', r.proname, r.args)
+    ) THEN
+      lines := array_append(
+        lines,
+        format('[SECURITY DEFINER authenticated] public.%I(%s)', r.proname, r.args)
+      );
+    END IF;
+  END LOOP;
+
   IF array_length(lines, 1) IS NOT NULL THEN
     RAISE EXCEPTION E'AppSec public schema guard failed:\n%', array_to_string(lines, E'\n');
   END IF;

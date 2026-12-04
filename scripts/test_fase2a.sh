@@ -84,6 +84,9 @@ fi
 if [[ -f "$ROOT/supabase/tests/portal_roles.sql" ]]; then
   "${PSQL[@]}" -f "$ROOT/supabase/tests/portal_roles.sql"
 fi
+if [[ -f "$ROOT/supabase/tests/portal_contactos_neg.sql" ]]; then
+  "${PSQL[@]}" -f "$ROOT/supabase/tests/portal_contactos_neg.sql"
+fi
 
 run_psql() {
   if [[ -n "${DATABASE_URL:-}" ]]; then
@@ -111,6 +114,32 @@ if [[ -f "$ROOT/supabase/tests/security_rls_guard.sql" ]]; then
     cat /tmp/appsec_neg.out >&2
     exit 1
   fi
+  for neg in security_rls_guard_neg_b.sql security_rls_guard_neg_c.sql; do
+    if [[ -f "$ROOT/supabase/tests/$neg" ]]; then
+      set +e
+      (cd "$ROOT/supabase/tests" && "${PSQL[@]}" -f "$neg") >"/tmp/appsec_${neg}.out" 2>&1
+      neg_status=$?
+      set -e
+      case "$neg" in
+        security_rls_guard_neg_b.sql)
+          run_psql -c "DROP TABLE IF EXISTS public.zz_appsec_guard_neg_b;"
+          ;;
+        security_rls_guard_neg_c.sql)
+          run_psql -c "DROP FUNCTION IF EXISTS public.zz_appsec_guard_fn();"
+          ;;
+      esac
+      if [[ "$neg_status" -eq 0 ]]; then
+        echo "AppSec negative test failed: $neg should not pass" >&2
+        cat "/tmp/appsec_${neg}.out" >&2
+        exit 1
+      fi
+      if ! grep -q 'AppSec public schema guard failed' "/tmp/appsec_${neg}.out"; then
+        echo "AppSec negative test failed: $neg expected guard error" >&2
+        cat "/tmp/appsec_${neg}.out" >&2
+        exit 1
+      fi
+    fi
+  done
 fi
 
 # L1: dos inserts concurrentes no pueden pasar de 2 cuentas.

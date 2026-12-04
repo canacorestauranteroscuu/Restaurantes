@@ -2,6 +2,23 @@ import { validateMexicanMobile } from '../site/assets/portal/phone.mjs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export function maskEmail(email) {
+  const e = String(email ?? '').trim();
+  const at = e.indexOf('@');
+  if (at <= 0) return '***';
+  const user = e.slice(0, at);
+  const domain = e.slice(at + 1);
+  const maskedUser = user.length <= 2 ? `${user[0] || '*'}*` : `${user.slice(0, 2)}***`;
+  return `${maskedUser}@${domain}`;
+}
+
+export function maskPhone(telefono) {
+  const e164 = telefono == null ? '' : String(telefono);
+  const digits = e164.replace(/\D/g, '');
+  if (digits.length < 4) return '—';
+  return `***${digits.slice(-4)}`;
+}
+
 export function slugifyNombre(nombre) {
   return String(nombre ?? '')
     .normalize('NFD')
@@ -187,7 +204,7 @@ function samePayload(a, b) {
 /**
  * @param {object[]} parsedRows - from parseInputJson
  * @param {object[]} socios - { id, nombre, slug }
- * @param {object[]} existing - { socio_id, posicion, nombre, email, telefono }
+ * @param {object[]} existing - { socio_id, posicion, nombre, email, telefono, auth_user_id? }
  */
 export function buildImportPlan(parsedRows, socios, existing) {
   const indexes = indexSocios(socios);
@@ -197,6 +214,7 @@ export function buildImportPlan(parsedRows, socios, existing) {
       nombre: String(e.nombre || '').trim(),
       email: String(e.email || '').trim().toLowerCase(),
       telefono: e.telefono == null ? null : String(e.telefono),
+      authUserId: e.auth_user_id || null,
     });
   }
 
@@ -271,6 +289,14 @@ export function buildImportPlan(parsedRows, socios, existing) {
       inserts.push({ ...payload, socio_label: row.socio_label });
       continue;
     }
+    if (ex.authUserId) {
+      skips.push({
+        ...payload,
+        socio_label: row.socio_label,
+        reason: 'vinculado',
+      });
+      continue;
+    }
     if (samePayload(ex, payload)) {
       skips.push({ ...payload, socio_label: row.socio_label });
       continue;
@@ -290,16 +316,17 @@ export function formatPlanReport(plan, { dryRun }) {
   lines.push(dryRun ? 'Modo simulación (--dry-run); no se escribió en la base.' : 'Importación aplicada.');
   lines.push(`INSERT: ${plan.inserts.length}  UPDATE: ${plan.updates.length}  SKIP: ${plan.skips.length}  AVISOS: ${plan.warnings.length}`);
   for (const row of plan.inserts) {
-    lines.push(`INSERT  ${row.socio_label}  #${row.posicion}  ${row.email}  tel=${row.telefono ?? '—'}`);
+    lines.push(`INSERT  ${row.socio_label}  #${row.posicion}  ${maskEmail(row.email)}  tel=${maskPhone(row.telefono)}`);
   }
   for (const row of plan.updates) {
     lines.push(
-      `UPDATE  ${row.socio_label}  #${row.posicion}  ${row.email}  `
-      + `tel ${row.before.telefono ?? '—'} → ${row.telefono ?? '—'}`,
+      `UPDATE  ${row.socio_label}  #${row.posicion}  ${maskEmail(row.email)}  `
+      + `tel ${maskPhone(row.before.telefono)} → ${maskPhone(row.telefono)}`,
     );
   }
   for (const row of plan.skips) {
-    lines.push(`SKIP    ${row.socio_label}  #${row.posicion}  ${row.email}  (sin cambios)`);
+    const why = row.reason === 'vinculado' ? 'usuario vinculado' : 'sin cambios';
+    lines.push(`SKIP    ${row.socio_label}  #${row.posicion}  ${maskEmail(row.email)}  (${why})`);
   }
   for (const w of plan.warnings) {
     const where = w.socio ? `${w.socio} #${w.posicion ?? '?'}` : w.message;

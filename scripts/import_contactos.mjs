@@ -79,7 +79,7 @@ async function main() {
 
   const socios = await fetchJson('socios?select=id,nombre,slug');
   const existing = await fetchJson(
-    'socio_contactos?select=socio_id,posicion,nombre,email,telefono',
+    'socio_contactos?select=socio_id,posicion,nombre,email,telefono,auth_user_id',
   );
 
   const plan = buildImportPlan(parsed, socios, existing);

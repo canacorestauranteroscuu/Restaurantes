@@ -1,7 +1,5 @@
 -- Roster de contactos por restaurante (Notion → portal), sustituye perfiles_portal.
 
-CREATE EXTENSION IF NOT EXISTS citext;
-
 CREATE TABLE public.socio_contactos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   socio_id uuid NOT NULL REFERENCES public.socios (id) ON DELETE CASCADE,
@@ -224,4 +222,4 @@ USING (
 );
 
 REVOKE ALL ON TABLE public.socio_contactos FROM PUBLIC, anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.socio_contactos TO authenticated;
+GRANT SELECT ON public.socio_contactos TO authenticated;

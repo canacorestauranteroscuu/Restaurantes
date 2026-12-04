@@ -67,9 +67,23 @@ function adminClient(): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+async function deleteAuthUser(admin: SupabaseClient, userId: string): Promise<void> {
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) {
+    console.error("invite_cleanup_delete_user_failed", userId, error.message);
+  }
+}
+
+type MesaAuth = {
+  userId: string;
+  origin: string | null;
+  userClient: SupabaseClient;
+  roles: string[];
+};
+
 async function requireMesaDirectiva(
   req: Request,
-): Promise<{ userId: string; origin: string | null; userClient: SupabaseClient } | Response> {
+): Promise<MesaAuth | Response> {
   const origin = req.headers.get("Origin");
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) {
@@ -100,12 +114,13 @@ async function requireMesaDirectiva(
   if (rolesError) {
     return json({ error: "No se pudo verificar tu rol" }, 500, origin);
   }
-  const esMesa = (roles ?? []).some((r) => MESA_DIRECTIVA_ROLES.has(r.rol));
+  const roleList = (roles ?? []).map((r) => r.rol);
+  const esMesa = roleList.some((r) => MESA_DIRECTIVA_ROLES.has(r));
   if (!esMesa) {
     return json({ error: "Solo la mesa directiva puede administrar usuarios y roles" }, 403, origin);
   }
 
-  return { userId: userData.user.id, origin, userClient };
+  return { userId: userData.user.id, origin, userClient, roles: roleList };
 }
 
 async function handleChangeRole(
@@ -140,12 +155,14 @@ async function handleChangeRole(
     p_tier: tier,
   });
   if (rpcError) {
-    const msg = rpcError.message.includes("solo mesa directiva")
-      ? "No tienes permiso para cambiar roles"
+    const msg = rpcError.message.includes("solo presidencia")
+      ? "Solo la presidencia puede cambiar roles del portal"
       : rpcError.message.includes("al menos un presidente")
         ? "Debe quedar al menos una persona con rol de Presidencia"
         : rpcError.message.includes("su propio rol")
           ? "No puedes cambiar tu propio rol"
+          : rpcError.message.includes("vinculado")
+            ? "El usuario debe estar vinculado a un contacto de socio"
           : "No se pudo actualizar el rol";
     return json({ error: msg }, 400, origin);
   }
@@ -196,16 +213,12 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     return json({ error: "El teléfono del roster no es un celular válido de México" }, 400, origin);
   }
 
-  const { count, error: countError } = await admin
-    .from("cuentas_socio")
-    .select("id", { count: "exact", head: true })
-    .eq("socio_id", socioId);
-
-  if (countError) {
-    return json({ error: "No se pudo revisar las cuentas del restaurante" }, 500, origin);
-  }
-  if ((count ?? 0) >= 2) {
-    return json({ error: "Este restaurante ya tiene el máximo de 2 usuarios" }, 409, origin);
+  const { error: reservaError } = await admin.rpc("reservar_slot_cuenta_socio", { p_socio_id: socioId });
+  if (reservaError) {
+    const msg = reservaError.message.includes("maximo 2")
+      ? "Este restaurante ya tiene el máximo de 2 usuarios"
+      : "No se pudo reservar el lugar para el usuario";
+    return json({ error: msg }, 409, origin);
   }
 
   const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
@@ -227,6 +240,8 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     { onConflict: "user_id,rol", ignoreDuplicates: true },
   );
   if (roleError) {
+    await deleteAuthUser(admin, invitedId);
+    console.error("invite_role_failed", invitedId, roleError.message);
     return json({ error: "No se pudo asignar el rol de socio" }, 500, origin);
   }
 
@@ -235,9 +250,12 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     user_id: invitedId,
   });
   if (cuentaError) {
+    await admin.from("usuario_roles").delete().eq("user_id", invitedId);
+    await deleteAuthUser(admin, invitedId);
     if (cuentaError.message.includes("maximo 2 cuentas")) {
       return json({ error: "Este restaurante ya tiene el máximo de 2 usuarios" }, 409, origin);
     }
+    console.error("invite_cuenta_failed", invitedId, cuentaError.message);
     return json({ error: "No se pudo vincular el usuario al restaurante" }, 500, origin);
   }
 
@@ -251,6 +269,10 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     })
     .eq("id", contactoId);
   if (contactoLinkError) {
+    await admin.from("cuentas_socio").delete().eq("socio_id", socioId).eq("user_id", invitedId);
+    await admin.from("usuario_roles").delete().eq("user_id", invitedId);
+    await deleteAuthUser(admin, invitedId);
+    console.error("invite_contacto_link_failed", invitedId, contactoLinkError.message);
     return json({ error: "No se pudo vincular el contacto del roster" }, 500, origin);
   }
 
@@ -322,11 +344,14 @@ Deno.serve(async (req: Request) => {
       return await handleRemove(body, auth.origin);
     }
     if (body.action === "change_role") {
+      if (!auth.roles.includes("presidente")) {
+        return json({ error: "Solo la presidencia puede cambiar roles del portal" }, 403, auth.origin);
+      }
       return await handleChangeRole(body, auth.userId, auth.origin, auth.userClient);
     }
     return json({ error: "Acción no reconocida" }, 400, auth.origin);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "Error interno";
-    return json({ error: msg }, 500, auth.origin);
+    console.error("portal_usuarios_unhandled", e);
+    return json({ error: "No se pudo completar la acción" }, 500, auth.origin);
   }
 });

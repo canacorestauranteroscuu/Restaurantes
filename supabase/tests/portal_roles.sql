@@ -1,99 +1,127 @@
--- Roles portal: mesa directiva, cambio de rol, RLS socio sin admin.
+-- Roles portal: solo presidente cambia tiers; puede_aprobar tesorero|presidente.
 \set ON_ERROR_STOP on
 
-INSERT INTO auth.users (id, email) VALUES
-  ('00000000-0000-4000-8000-0000000000d1', 'md@example.test'),
-  ('00000000-0000-4000-8000-0000000000d2', 'socio.solo@example.test'),
-  ('00000000-0000-4000-8000-0000000000d3', 'otro.md@example.test')
-ON CONFLICT (id) DO NOTHING;
-
 INSERT INTO public.usuario_roles (user_id, rol) VALUES
-  ('00000000-0000-4000-8000-0000000000d1', 'mesa_directiva'),
-  ('00000000-0000-4000-8000-0000000000d1', 'socio'),
-  ('00000000-0000-4000-8000-0000000000d2', 'socio'),
-  ('00000000-0000-4000-8000-0000000000d3', 'mesa_directiva'),
-  ('00000000-0000-4000-8000-0000000000d3', 'socio')
+  ('00000000-0000-4000-8000-0000000000a3', 'mesa_directiva')
 ON CONFLICT (user_id, rol) DO NOTHING;
 
--- Socio no puede cambiar roles (antes de promover a d2).
+-- Socio sin mesa directiva no puede cambiar roles.
 SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d2', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a1', false);
 DO $$
 BEGIN
   PERFORM public.cambiar_rol_portal_usuario(
-    '00000000-0000-4000-8000-0000000000d3',
-    'socio'
+    '00000000-0000-4000-8000-0000000000a2',
+    'mesa_directiva'
   );
   RAISE EXCEPTION 'socio no debió cambiar roles';
 EXCEPTION
   WHEN OTHERS THEN
-    IF SQLERRM NOT LIKE '%solo mesa directiva%' THEN
+    IF SQLERRM NOT LIKE '%solo presidencia%' THEN
       RAISE;
     END IF;
 END $$;
 RESET ROLE;
 
--- Mesa directiva puede promover a otro usuario.
+-- Mesa directiva (a3) no puede cambiar roles.
 SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d1', false);
-SELECT public.cambiar_rol_portal_usuario(
-  '00000000-0000-4000-8000-0000000000d2',
-  'mesa_directiva'
-);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a3', false);
+DO $$
+BEGIN
+  PERFORM public.cambiar_rol_portal_usuario(
+    '00000000-0000-4000-8000-0000000000a2',
+    'mesa_directiva'
+  );
+  RAISE EXCEPTION 'mesa directiva no debió cambiar roles';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE '%solo presidencia%' THEN
+      RAISE;
+    END IF;
+END $$;
 RESET ROLE;
 
+-- Tesorero no puede cambiar roles.
 SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d1', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000b1', false);
+DO $$
+BEGIN
+  PERFORM public.cambiar_rol_portal_usuario(
+    '00000000-0000-4000-8000-0000000000a2',
+    'mesa_directiva'
+  );
+  RAISE EXCEPTION 'tesorero no debió cambiar roles';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE '%solo presidencia%' THEN
+      RAISE;
+    END IF;
+END $$;
+RESET ROLE;
+
+-- Presidente promueve y degrada a a2 (vinculado en roster).
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000b2', false);
+SELECT public.cambiar_rol_portal_usuario(
+  '00000000-0000-4000-8000-0000000000a2',
+  'mesa_directiva'
+);
 DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.usuario_roles
-    WHERE user_id = '00000000-0000-4000-8000-0000000000d2' AND rol = 'mesa_directiva'
+    WHERE user_id = '00000000-0000-4000-8000-0000000000a2' AND rol = 'mesa_directiva'
   ) THEN
-    RAISE EXCEPTION 'mesa directiva no pudo asignar mesa_directiva';
+    RAISE EXCEPTION 'presidente no pudo asignar mesa_directiva';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.portal_cambios_rol
+    WHERE target_user_id = '00000000-0000-4000-8000-0000000000a2'
+      AND new_tier = 'mesa_directiva'
+  ) THEN
+    RAISE EXCEPTION 'falta auditoría de promoción';
+  END IF;
+END $$;
+SELECT public.cambiar_rol_portal_usuario(
+  '00000000-0000-4000-8000-0000000000a2',
+  'socio'
+);
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.usuario_roles
+    WHERE user_id = '00000000-0000-4000-8000-0000000000a2' AND rol = 'mesa_directiva'
+  ) THEN
+    RAISE EXCEPTION 'presidente no pudo quitar mesa_directiva';
   END IF;
 END $$;
 RESET ROLE;
 
--- No puede cambiar el propio rol.
+-- Mesa directiva (a3) no aprueba pagos.
 SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d1', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a3', false);
 DO $$
 BEGIN
-  PERFORM public.cambiar_rol_portal_usuario(
-    '00000000-0000-4000-8000-0000000000d1',
-    'socio'
-  );
-  RAISE EXCEPTION 'no debió cambiar su propio rol';
-EXCEPTION
-  WHEN OTHERS THEN
-    IF SQLERRM NOT LIKE '%su propio rol%' THEN
-      RAISE;
-    END IF;
+  IF (SELECT private.puede_aprobar()) THEN
+    RAISE EXCEPTION 'mesa_directiva no debe poder aprobar';
+  END IF;
 END $$;
 RESET ROLE;
 
--- Presidente no se toca desde el portal.
+-- Tesorero sí puede aprobar.
 SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d1', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000b1', false);
 DO $$
 BEGIN
-  PERFORM public.cambiar_rol_portal_usuario(
-    '00000000-0000-4000-8000-0000000000b2',
-    'socio'
-  );
-  RAISE EXCEPTION 'no debió tocar presidente';
-EXCEPTION
-  WHEN OTHERS THEN
-    IF SQLERRM NOT LIKE '%presidencia%' THEN
-      RAISE;
-    END IF;
+  IF NOT (SELECT private.puede_aprobar()) THEN
+    RAISE EXCEPTION 'tesorero debe poder aprobar';
+  END IF;
 END $$;
 RESET ROLE;
 
--- Mesa directiva lista restaurantes (antes solo presidente).
+-- Mesa directiva lista restaurantes.
 SET ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000d1', false);
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a3', false);
 DO $$
 DECLARE
   n int;

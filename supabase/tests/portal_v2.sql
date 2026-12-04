@@ -111,9 +111,17 @@ BEGIN
     RAISE EXCEPTION 'socio A no debe ver fila del colega vía RLS';
   END IF;
 END $$;
-UPDATE public.socio_contactos
-SET telefono = '+526149999999'
-WHERE auth_user_id = '00000000-0000-4000-8000-0000000000a1';
+SELECT public.actualizar_mi_socio_contacto(NULL, '+526149999999');
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.socio_contactos
+    WHERE auth_user_id = '00000000-0000-4000-8000-0000000000a1'
+      AND telefono = '+526149999999'
+  ) THEN
+    RAISE EXCEPTION 'RPC no actualizó telefono';
+  END IF;
+END $$;
 RESET ROLE;
 
 SET ROLE authenticated;
