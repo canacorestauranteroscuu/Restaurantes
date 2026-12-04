@@ -1,28 +1,5 @@
--- Pruebas portal v2 (eventos, socio_contactos, cuentas). Fixtures sintéticos.
+-- Pruebas portal v2 (eventos, socio_contactos, cuentas). Requiere fase2a.sql antes.
 \set ON_ERROR_STOP on
-
-INSERT INTO auth.users (id, email) VALUES
-  ('00000000-0000-4000-8000-0000000000a1', 'socio.a@example.test'),
-  ('00000000-0000-4000-8000-0000000000a2', 'socio.b@example.test'),
-  ('00000000-0000-4000-8000-0000000000a3', 'socio.a2@example.test'),
-  ('00000000-0000-4000-8000-0000000000b1', 'tesorero@example.test'),
-  ('00000000-0000-4000-8000-0000000000b2', 'presidente@example.test');
-
-INSERT INTO public.usuario_roles (user_id, rol) VALUES
-  ('00000000-0000-4000-8000-0000000000a1', 'socio'),
-  ('00000000-0000-4000-8000-0000000000a2', 'socio'),
-  ('00000000-0000-4000-8000-0000000000a3', 'socio'),
-  ('00000000-0000-4000-8000-0000000000b1', 'tesorero'),
-  ('00000000-0000-4000-8000-0000000000b2', 'presidente');
-
-INSERT INTO public.socios (id, nombre, es_socio_base, slug) VALUES
-  ('10000000-0000-4000-8000-000000000001', 'Fonda Sintetica A', false, 'fonda-sintetica-a'),
-  ('10000000-0000-4000-8000-000000000002', 'Fonda Sintetica B', true, 'fonda-sintetica-b');
-
-INSERT INTO public.cuentas_socio (socio_id, user_id) VALUES
-  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-0000000000a1'),
-  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-0000000000a3'),
-  ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-0000000000a2');
 
 INSERT INTO public.socio_contactos (
   socio_id, posicion, nombre, email, telefono, auth_user_id, invited_at
@@ -53,7 +30,13 @@ INSERT INTO public.socio_contactos (
     NULL,
     '00000000-0000-4000-8000-0000000000a2',
     now()
-  );
+  )
+ON CONFLICT (socio_id, posicion) DO UPDATE SET
+  nombre = EXCLUDED.nombre,
+  email = EXCLUDED.email,
+  telefono = EXCLUDED.telefono,
+  auth_user_id = EXCLUDED.auth_user_id,
+  invited_at = EXCLUDED.invited_at;
 
 INSERT INTO public.eventos (id, title, description, starts_at, location, created_by)
 VALUES (

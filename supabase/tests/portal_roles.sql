@@ -13,7 +13,7 @@ INSERT INTO public.usuario_roles (user_id, rol) VALUES
   ('00000000-0000-4000-8000-0000000000d2', 'socio'),
   ('00000000-0000-4000-8000-0000000000d3', 'mesa_directiva'),
   ('00000000-0000-4000-8000-0000000000d3', 'socio')
-ON CONFLICT DO NOTHING;
+ON CONFLICT (user_id, rol) DO NOTHING;
 
 -- Mesa directiva puede promover a otro usuario.
 SET ROLE authenticated;
