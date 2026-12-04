@@ -73,8 +73,34 @@ fi
 
 "${PSQL[@]}" -f "$ROOT/supabase/tests/bootstrap.sql"
 "${PSQL[@]}" -f "$ROOT/supabase/migrations/20261119180000_fase2a_schema.sql"
+for mig in "$ROOT"/supabase/migrations/202612*.sql; do
+  [[ -f "$mig" ]] && "${PSQL[@]}" -f "$mig"
+done
 "${PSQL[@]}" -f "$ROOT/supabase/tests/fase2a.sql"
 "${PSQL[@]}" -f "$ROOT/supabase/tests/fase2a_neg.sql"
+if [[ -f "$ROOT/supabase/tests/portal_v2.sql" ]]; then
+  "${PSQL[@]}" -f "$ROOT/supabase/tests/portal_v2.sql"
+fi
+
+if [[ -f "$ROOT/supabase/tests/security_rls_guard.sql" ]]; then
+  echo "Running AppSec public schema guard…"
+  (cd "$ROOT/supabase/tests" && "${PSQL[@]}" -f security_rls_guard.sql)
+  set +e
+  (cd "$ROOT/supabase/tests" && "${PSQL[@]}" -f security_rls_guard_neg.sql) >/tmp/appsec_neg.out 2>&1
+  neg_status=$?
+  set -e
+  run_psql -c "DROP TABLE IF EXISTS public.zz_appsec_guard_negative;"
+  if [[ "$neg_status" -eq 0 ]]; then
+    echo "AppSec negative test failed: guard should reject a table without RLS" >&2
+    cat /tmp/appsec_neg.out >&2
+    exit 1
+  fi
+  if ! grep -q 'AppSec public schema guard failed' /tmp/appsec_neg.out; then
+    echo "AppSec negative test failed: expected guard error message" >&2
+    cat /tmp/appsec_neg.out >&2
+    exit 1
+  fi
+fi
 
 # L1: dos inserts concurrentes no pueden pasar de 2 cuentas.
 run_psql() {
