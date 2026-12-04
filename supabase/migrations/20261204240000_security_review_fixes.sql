@@ -46,6 +46,7 @@ USING ((SELECT private.es_mesa_directiva()));
 
 REVOKE ALL ON TABLE public.portal_cambios_rol FROM PUBLIC, anon;
 GRANT SELECT ON public.portal_cambios_rol TO authenticated;
+REVOKE TRUNCATE ON TABLE public.portal_cambios_rol FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION private.portal_tier_de_usuario(p_user_id uuid)
 RETURNS text
@@ -216,6 +217,7 @@ GRANT EXECUTE ON FUNCTION public.actualizar_mi_socio_contacto(text, text) TO aut
 
 REVOKE INSERT, UPDATE, DELETE ON TABLE public.socio_contactos FROM authenticated;
 GRANT SELECT ON TABLE public.socio_contactos TO authenticated;
+REVOKE TRUNCATE ON TABLE public.socio_contactos FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Reserva de slot cuenta_socio (bajo candado) antes de invitar
