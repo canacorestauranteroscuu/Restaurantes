@@ -6,6 +6,12 @@ import { motivoNecesario } from './errors.mjs';
 import { parseCodeDeepLink, stripCodeDeepLinkFromHistory } from './deepLink.mjs';
 import { bindDatePickers } from './dateInput.mjs';
 import { syncPortalBodyFromOpenTag } from './bodySync.mjs';
+import {
+  combineEventoIso,
+  emptyEventoFormDraft,
+  eventoDraftFromFormData,
+  eventoDraftFromEvento,
+} from './eventoForm.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 import { parseHash, normalizeRoute, hashFor } from './routes.mjs';
 import { canManageUsuarios } from './helpers.mjs';
@@ -32,6 +38,7 @@ const state = {
   infoTab: 'avisos',
   eventos: [],
   eventosError: '',
+  eventoFormDraft: null,
   informacion: null,
   perfil: { nombre: '', telefono: '' },
   usuariosRestaurante: [],
@@ -108,6 +115,22 @@ function paint() {
   syncCodeCells();
   bindDatePickers(root);
   focusRouteHeading();
+  focusRevisionDecisionError();
+}
+
+function focusRevisionDecisionError() {
+  if (!state.adminError || state.route?.section !== 'revision') return;
+  requestAnimationFrame(() => {
+    const box = root.querySelector('.decide-form .decide-inline-error');
+    const motivo = root.querySelector('.decide-form textarea[name="motivo"]');
+    if (box) box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (
+      motivo
+      && (state.adminError.includes('motivo') || state.adminError.includes('Motivo'))
+    ) {
+      motivo.focus({ preventScroll: true });
+    }
+  });
 }
 
 function focusRouteHeading() {
@@ -211,32 +234,6 @@ async function loadRestaurantCount() {
     state.restaurantCount = null;
   }
   if (state.screen === 'login' || state.screen === 'code' || state.screen === 'loading') paint();
-}
-
-function combineEventoIso(fecha, hora) {
-  if (!fecha || !hora) return '';
-  const d = new Date(`${fecha}T${hora}:00`);
-  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
-}
-
-function splitEventoIso(iso) {
-  if (!iso) return { fecha: '', hora: '' };
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return { fecha: '', hora: '' };
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Chihuahua',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(d);
-  const get = (t) => parts.find((p) => p.type === t)?.value || '';
-  return {
-    fecha: `${get('year')}-${get('month')}-${get('day')}`,
-    hora: `${get('hour')}:${get('minute')}`,
-  };
 }
 
 async function loadExtras() {
@@ -580,16 +577,18 @@ root.addEventListener('submit', async (event) => {
     return;
   }
   if (form.id === 'evento-form') {
+    const data = new FormData(form);
+    state.eventoFormDraft = eventoDraftFromFormData(data, form.dataset.id || state.eventoFormDraft?.id || '');
     state.busy = true;
     state.eventosError = '';
     paint();
-    const data = new FormData(form);
     const inicio = combineEventoIso(data.get('fecha'), data.get('hora'));
     const finFecha = data.get('fin_fecha');
     const finHora = data.get('fin_hora');
     const fin = finFecha && finHora ? combineEventoIso(finFecha, finHora) : null;
+    const draft = state.eventoFormDraft;
     const result = await api.saveEvento({
-      id: form.dataset.id || '',
+      id: draft.id || '',
       titulo: data.get('titulo'),
       descripcion: data.get('descripcion'),
       inicio,
@@ -605,13 +604,12 @@ root.addEventListener('submit', async (event) => {
     }
     const ev = await api.loadEventos();
     if (ev.ok) state.eventos = ev.eventos;
-    form.reset();
-    delete form.dataset.id;
+    state.eventoFormDraft = null;
     paint();
     return;
   }
   if (form.classList.contains('invite-user-form')) {
-    state.cuentaError = 'Use el botón Invitar en el roster del restaurante.';
+    state.cuentaError = 'Usa el botón Invitar en el roster del restaurante.';
     paint();
     return;
   }
@@ -661,6 +659,7 @@ root.addEventListener('submit', async (event) => {
         });
       if (!result.ok) {
         state.adminError = result.message;
+        paint();
         return;
       }
       const opened = await reloadHome();
@@ -827,23 +826,11 @@ root.addEventListener('click', async (event) => {
     return;
   }
   if (btn.dataset.editEvento) {
-    const form = document.getElementById('evento-form');
     const ev = state.eventos.find((e) => e.id === btn.dataset.editEvento);
-    if (form && ev) {
-      form.dataset.id = ev.id;
-      form.querySelector('[name="titulo"]').value = ev.titulo;
-      form.querySelector('[name="descripcion"]').value = ev.descripcion || '';
-      const start = splitEventoIso(ev.inicio);
-      const end = splitEventoIso(ev.fin);
-      form.querySelector('[name="fecha"]').value = start.fecha;
-      form.querySelector('[name="hora"]').value = start.hora;
-      form.querySelector('[name="fin_fecha"]').value = end.fecha;
-      form.querySelector('[name="fin_hora"]').value = end.hora;
-      form.querySelector('[name="lugar"]').value = ev.lugar || '';
-      form.querySelector('[name="minuta_url"]').value = ev.minutaUrl || '';
-      for (const el of form.querySelectorAll('.date-picker-native')) {
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      }
+    if (ev) {
+      state.eventoFormDraft = eventoDraftFromEvento(ev);
+      state.eventosError = '';
+      paint();
     }
     return;
   }

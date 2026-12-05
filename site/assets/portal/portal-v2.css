@@ -560,6 +560,10 @@ body.is-shot .mock-roles{display:none}
   box-shadow:var(--sh-3);
 }
 .portal-confirm .dt{margin:0 0 8px;font-family:var(--serif);font-size:22px}
+.decide-inline-error{margin:16px 0 0}
+.phone-admin-row{flex-wrap:wrap;width:100%}
+.phone-admin-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;align-items:center}
+.contacto-admin-block .phone-admin-row{border-top:1px solid var(--border)}
 .portal-confirm-actions{display:flex;gap:10px;margin-top:18px;justify-content:flex-end}
 .set-row .act{background:none;border:0;cursor:pointer;font:inherit}
 .set-row details,.set-row summary{list-style:none}

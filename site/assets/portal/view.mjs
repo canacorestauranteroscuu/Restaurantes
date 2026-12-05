@@ -15,6 +15,9 @@ import {
 import { formatFecha, formatFechaCorta, formatMxn, hoyChihuahua, anioSugerido, aniosPermitidos } from './money.mjs';
 import { fechaCivilChihuahua } from './eventos.mjs';
 import { datePickerField } from './dateInput.mjs';
+import { emptyEventoFormDraft } from './eventoForm.mjs';
+import { revisionQueueIntro } from './revisionCopy.mjs';
+import { PASSWORD_REQUIREMENTS_HINT } from './validate.mjs';
 import { safeHttpsUrl } from './validate.mjs';
 import {
   saludoChihuahua,
@@ -661,21 +664,23 @@ function renderCalendario(state) {
   const listHtml = list.length
     ? list.map((ev, i) => renderEventoItem(ev, i + 2, verAnteriores)).join('')
     : `<section class="card empty" style="padding:28px 20px"><div class="ei">${svg('calendario')}</div><h2 class="et" style="font-size:19px">${escapeHtml(emptyCopy)}</h2></section>`;
+  const evDraft = state.eventoFormDraft || emptyEventoFormDraft();
   const editor = canEditEventos(state.roles || [])
     ? `<section class="card enter" style="margin-top:20px"><p class="eyebrow">Mesa directiva</p><h2 class="card-title">Agregar o editar evento</h2>
-      <form id="evento-form" class="portal-form" novalidate>
-        <div class="field"><label for="evt-titulo">Título</label><input class="input" id="evt-titulo" name="titulo" required></div>
+      <form id="evento-form" class="portal-form" novalidate data-id="${escapeHtml(evDraft.id || '')}">
+        <div class="field"><label for="evt-titulo">Título</label><input class="input" id="evt-titulo" name="titulo" required value="${escapeHtml(evDraft.titulo || '')}"></div>
         <div class="field-row">
-          ${datePickerField({ id: 'evt-fecha', name: 'fecha', label: 'Fecha', required: true })}
-          <div class="field"><label for="evt-hora">Hora de inicio</label><input class="input" id="evt-hora" name="hora" type="time" required></div>
+          ${datePickerField({ id: 'evt-fecha', name: 'fecha', label: 'Fecha', required: true, value: evDraft.fecha || '' })}
+          <div class="field"><label for="evt-hora">Hora de inicio</label><input class="input" id="evt-hora" name="hora" type="time" required value="${escapeHtml(evDraft.hora || '')}"></div>
         </div>
         <div class="field-row">
-          ${datePickerField({ id: 'evt-fin-fecha', name: 'fin_fecha', label: 'Fin (opcional)' })}
-          <div class="field"><label for="evt-fin-hora">Hora de fin</label><input class="input" id="evt-fin-hora" name="fin_hora" type="time"></div>
+          ${datePickerField({ id: 'evt-fin-fecha', name: 'fin_fecha', label: 'Fin (opcional)', value: evDraft.fin_fecha || '' })}
+          <div class="field"><label for="evt-fin-hora">Hora de fin</label><input class="input" id="evt-fin-hora" name="fin_hora" type="time" value="${escapeHtml(evDraft.fin_hora || '')}"></div>
         </div>
-        <div class="field"><label for="evt-lugar">Lugar</label><input class="input" id="evt-lugar" name="lugar"></div>
-        <div class="field"><label for="evt-desc">Descripción</label><textarea class="input" id="evt-desc" name="descripcion" rows="2"></textarea></div>
-        <div class="field"><label for="evt-minuta">Minuta (URL, eventos anteriores)</label><input class="input" id="evt-minuta" name="minuta_url" type="url" inputmode="url"></div>
+        <div class="field"><label for="evt-lugar">Lugar</label><input class="input" id="evt-lugar" name="lugar" value="${escapeHtml(evDraft.lugar || '')}"></div>
+        <div class="field"><label for="evt-desc">Descripción</label><textarea class="input" id="evt-desc" name="descripcion" rows="2">${escapeHtml(evDraft.descripcion || '')}</textarea></div>
+        <div class="field"><label for="evt-minuta">Minuta (URL, eventos anteriores)</label><input class="input" id="evt-minuta" name="minuta_url" type="url" inputmode="url" value="${escapeHtml(evDraft.minuta_url || '')}"></div>
+        ${state.eventosError ? alertBox(state.eventosError) : ''}
         <button class="btn btn-primary" type="submit"${state.busy ? ' disabled' : ''}>Guardar evento</button>
       </form>
       ${(state.eventos || []).map((ev) => `<div class="set-row" style="margin-top:10px"><div><strong>${escapeHtml(ev.titulo)}</strong></div>
@@ -683,7 +688,7 @@ function renderCalendario(state) {
         <button type="button" class="btn btn-text" data-delete-evento="${escapeHtml(ev.id)}">Eliminar</button></div>`).join('')}
       </section>`
     : '';
-  const err = (state.eventosError || state.calendarioError) ? alertBox(state.eventosError || state.calendarioError) : '';
+  const err = state.calendarioError ? alertBox(state.calendarioError) : '';
   return `<div class="wrap">
     <header class="page-head enter"><div><p class="eyebrow">Juntas y eventos de la Sección</p><h1 class="title" tabindex="-1">Calendario</h1></div>
       <nav class="tabs-seg" aria-label="Filtro"><a class="${verAnteriores ? '' : 'is-on'}" href="#/calendario"${verAnteriores ? '' : ' aria-current="true"'}>Próximos</a><a class="${verAnteriores ? 'is-on' : ''}" href="#/calendario?ver=anteriores"${verAnteriores ? ' aria-current="true"' : ''}>Anteriores</a></nav>
@@ -777,9 +782,10 @@ function renderRevisionDetail(p, state, lectura) {
   const propio = p.esPropio
     ? `<div class="lock">${svg('lock', 'ico-sm')}Eres socio de esta ficha. No puedes aprobar ni rechazar este pago; corresponde al otro firmante.</div>`
     : '';
-  const consultaLock = lectura
+  const consultaLock = lectura && !p.esPropio
     ? `<div class="lock">${svg('lock', 'ico-sm')}Tu cuenta solo puede consultar, no aprobar.</div>`
     : '';
+  const detailError = (state.adminError && state.selId === p.id) ? `<p class="alert decide-inline-error" role="alert">${svg('alert', 'ico-sm')}${escapeHtml(state.adminError)}</p>` : '';
   const motivoObl = diff ? `<span class="chip chip-danger" style="height:22px;margin-left:6px">Obligatorio: el monto no coincide</span>` : '';
   const acciones = (!lectura && !p.esPropio)
     ? `<form class="portal-form decide-form" data-id="${escapeHtml(p.id)}" data-fecha="${escapeHtml(p.fecha)}" data-reportado="${escapeHtml(p.reportado)}" data-esperado="${escapeHtml(p.esperadoServidor ?? '')}">
@@ -788,6 +794,7 @@ function renderRevisionDetail(p, state, lectura) {
           <label>Corregir fecha <input class="input" type="date" name="fecha" min="2026-01-01" max="${escapeHtml(state.hoy)}" value="${escapeHtml(fechaValor)}"></label>
           <label>Monto distinto, si hace falta <input class="input" name="override" inputmode="decimal" placeholder="dejar la cuota del servidor" value="${escapeHtml(overrideValor)}"></label>
         </details>
+        ${detailError}
         <div class="decide">
           <button class="btn btn-ghost btn-lg" type="submit" name="decision" value="rechazar">Rechazar</button>
           <button class="btn btn-primary btn-lg" type="submit" name="decision" value="aprobar">${svg('check', 'ico-sm')}Aprobar</button>
@@ -820,9 +827,7 @@ function renderRevision(state) {
   const lectura = !state.puedeAprobar;
   const roles = state.roles || [];
   const title = staffRevisionLabel(roles) || 'Revisión';
-  const intro = lectura
-    ? 'Puedes consultar la cola. Aprobar y rechazar corresponde al tesorero o a la presidencia.'
-    : 'La meta es resolver cada pago en 24 horas. Tú o la presidencia pueden decidirlo, cualquiera de los dos.';
+  const intro = revisionQueueIntro(roles, lectura);
   const pendientes = state.pendientes || [];
   const selId = state.selId || pendientes[0]?.id;
   const late = pendientes.filter((p) => p.horas24).length;
@@ -852,7 +857,6 @@ function renderRevision(state) {
   return `<div class="wrap">
     <header class="page-head enter"><div><p class="eyebrow">Pagos por revisar</p><h1 class="title" tabindex="-1">${escapeHtml(title)}</h1><p class="lead">${intro}</p></div></header>
     ${noticeBox(state.adminNote)}
-    ${alertBox(state.adminError)}
     <div class="kpis enter" style="--i:1">
       <div class="card kpi"><div class="kv">${pendientes.length}</div><div class="kl">por revisar</div></div>
       <div class="card kpi${late ? ' is-late' : ''}"><div class="kv">${late}</div><div class="kl">lleva más de 24 horas</div></div>
@@ -901,7 +905,8 @@ function renderAdminContactoRow(c, sid, state) {
     : '';
   const phoneRow = c.telefono ? renderPhoneRowAdmin({ telefono: c.telefono }) : '';
   const roleUi = c.auth_user_id ? renderPortalRoleSelect(c, state) : '';
-  return `<div class="set-row" style="flex-wrap:wrap;gap:8px;align-items:flex-start">
+  return `<div class="contacto-admin-block">
+    <div class="set-row" style="flex-wrap:wrap;gap:8px;align-items:flex-start">
     <div style="flex:1;min-width:200px">
       <div class="sv">Miembro #${escapeHtml(String(c.posicion || ''))} · ${escapeHtml(c.nombre || c.email || '')}</div>
       <div class="muted small">${escapeHtml(c.email || '')}</div>
@@ -910,9 +915,10 @@ function renderAdminContactoRow(c, sid, state) {
         ${faltaTel}
       </div>
     </div>
-    ${phoneRow}
     ${roleUi}
     <div class="btn-row" style="display:flex;flex-wrap:wrap;gap:8px">${inviteBtn}${removeBtn}</div>
+    </div>
+    ${phoneRow}
   </div>`;
 }
 
@@ -921,11 +927,14 @@ function renderPhoneRowAdmin(u) {
   const wa = waMeUrl(e164);
   const display = e164 ? formatPhoneDisplay(e164) : '';
   if (!e164) return '';
-  return `<span class="phone-admin">
-    <span class="sv">${escapeHtml(display)}</span>
-    <button type="button" class="btn btn-text" data-copy-phone="${escapeHtml(e164)}">Copiar</button>
-    ${wa ? `<a class="btn btn-text" href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
-  </span>`;
+  return `<div class="set-row phone-admin-row">
+    <span class="si">${svg('phone', 'ico-sm')}</span>
+    <div><div class="sl">Teléfono (WhatsApp)</div><div class="sv">${escapeHtml(display)}</div></div>
+    <div class="phone-admin-actions">
+      <button type="button" class="btn btn-text" data-copy-phone="${escapeHtml(e164)}">Copiar</button>
+      ${wa ? `<a class="btn btn-text" href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
+    </div>
+  </div>`;
 }
 
 function renderPhoneGate(state) {
@@ -1015,7 +1024,7 @@ function renderCuentaSheet(state) {
           <div><div class="sl">Contraseña · opcional</div><div class="sv">Entra con el código del correo</div></div>
           <button type="button" class="act btn-text" data-toggle-password aria-expanded="${state.passwordOpen ? 'true' : 'false'}">${state.passwordOpen ? 'Cerrar' : 'Cambiar'} ${svg('chevron', 'ico-xs')}</button>
           <div class="expand">
-            <p class="small">Si quieres, puedes agregar una contraseña: mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.</p>
+            <p class="small">${escapeHtml(PASSWORD_REQUIREMENTS_HINT)}</p>
             <form id="password-form" class="portal-form" novalidate>
               <label for="password">Nueva contraseña</label>
               <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
@@ -1055,7 +1064,7 @@ function renderLegacyApp(state) {
     ? `<section class="card empty"><p>Tu usuario todavía no tiene un rol. Pide a la Sección que te lo asigne.</p></section>`
     : '';
   const password = `<section class="card enter"><h2 class="card-title">Contraseña, si quieres</h2>
-    <p>El código de correo sigue siendo la entrada. Si quieres, puedes agregar una contraseña: mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.</p>
+    <p>El código de correo sigue siendo la entrada. Si quieres, puedes agregar una contraseña: ${escapeHtml(PASSWORD_REQUIREMENTS_HINT.toLowerCase())}</p>
     <form id="password-form" class="portal-form" novalidate>
       <label for="password">Nueva contraseña</label>
       <input class="input" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>

@@ -106,6 +106,9 @@ export function safeHttpsUrl(raw) {
   return checked.value;
 }
 
+export const PASSWORD_REQUIREMENTS_HINT =
+  'Mínimo 10 caracteres, con mayúscula, minúscula, dígito y símbolo.';
+
 export function validatePassword(raw) {
   const password = String(raw ?? '');
   const missing = [];

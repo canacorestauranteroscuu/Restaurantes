@@ -21,6 +21,9 @@ import {
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
 import { formatFechaPickerLabel } from '../site/assets/portal/dateInput.mjs';
+import { eventoDraftFromEvento } from '../site/assets/portal/eventoForm.mjs';
+import { revisionQueueIntro } from '../site/assets/portal/revisionCopy.mjs';
+import { PASSWORD_REQUIREMENTS_HINT } from '../site/assets/portal/validate.mjs';
 import { applyPortalBodyAttrs, parsePortalBodyOpenTag } from '../site/assets/portal/bodySync.mjs';
 import { captureDecideDrafts, escapeHtml, renderPortal, textoEsperado } from '../site/assets/portal/view.mjs';
 import {
@@ -504,12 +507,14 @@ test('la corrección del tesorero sobrevive al redibujado', () => {
   assert.deepEqual(drafts.p2, { fecha: '2026-10-20', override: '900', motivo: 'Cuota de octubre' });
   const html = renderPortal({
     screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null, query: new URLSearchParams() },
     userEmail: 'tesorero@example.test',
     roles: ['tesorero'],
     socios: [],
     hoy: '2026-11-19',
     staff: true,
     puedeAprobar: true,
+    selId: 'p2',
     adminError: 'Ese cambio de monto necesita un motivo.',
     drafts,
     pendientes: [{
@@ -522,7 +527,8 @@ test('la corrección del tesorero sobrevive al redibujado', () => {
   assert.match(html, /value="2026-10-20"/);
   assert.match(html, /value="900"/);
   assert.match(html, /Cuota de octubre/);
-  assert.match(html, /necesita un motivo/);
+  assert.match(html, /decide-inline-error[\s\S]*necesita un motivo/);
+  assert.doesNotMatch(html.split('decide-form')[0], /decide-inline-error/);
 });
 
 test('el deep link paso=codigo abre invitación sin sendCode', () => {
@@ -838,6 +844,74 @@ test('calendario: fecha con etiqueta en español y código sin letras', () => {
     hoy: '2026-11-19',
   });
   assert.match(revision, /fv-fecha-short/);
+});
+
+test('calendario conserva borrador e id tras error al guardar', () => {
+  const draft = {
+    id: 'ev-edit-1',
+    titulo: 'Junta ordinaria',
+    descripcion: 'Notas',
+    fecha: '2026-12-10',
+    hora: '10:00',
+    fin_fecha: '',
+    fin_hora: '',
+    lugar: 'Sede',
+    minuta_url: 'http://x',
+  };
+  const html = renderPortal({
+    screen: 'app',
+    route: { section: 'calendario', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['presidente'],
+    staff: true,
+    eventos: [{ id: 'ev-edit-1', titulo: 'Junta ordinaria', inicio: '2026-12-10T16:00:00.000Z' }],
+    eventoFormDraft: draft,
+    eventosError: 'La minuta debe ser una URL que empiece con https://.',
+    hoy: '2026-11-19',
+  });
+  assert.match(html, /data-id="ev-edit-1"/);
+  assert.match(html, /value="Junta ordinaria"/);
+  assert.match(html, /value="http:\/\/x"/);
+  assert.match(html, /La minuta debe/);
+  const fromEdit = eventoDraftFromEvento({
+    id: 'ev-edit-1',
+    titulo: 'Previo',
+    inicio: '2026-12-10T16:00:00.000Z',
+    fin: null,
+    descripcion: '',
+    lugar: '',
+    minutaUrl: 'http://bad',
+  });
+  assert.equal(fromEdit.id, 'ev-edit-1');
+  assert.equal(fromEdit.minuta_url, 'http://bad');
+});
+
+test('revisión: intro según rol y un solo aviso de bloqueo', () => {
+  assert.match(revisionQueueIntro(['presidente'], false), /Tú o el tesorero/);
+  assert.doesNotMatch(revisionQueueIntro(['presidente'], false), /Tú o la presidencia/);
+  assert.match(revisionQueueIntro(['tesorero'], false), /Tú o la presidencia/);
+  const propio = renderPortal({
+    screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['tesorero'],
+    staff: true,
+    puedeAprobar: true,
+    selId: 'px',
+    pendientes: [{
+      id: 'px', socioId: SOCIO, socioNombre: 'Mío', esSocioBase: false,
+      esPropio: true, horas24: false, anio: 2027, fecha: '2026-11-02', reportado: 1200,
+      esperadoServidor: 1200, path: null, metodo: 'transferencia',
+    }],
+    hoy: '2026-11-19',
+  });
+  assert.equal((propio.match(/class="lock"/g) || []).length, 1);
+  const appJs = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(appJs, /Usa el botón Invitar/);
+  assert.doesNotMatch(appJs, /Use el botón Invitar/);
+  const inviteFn = readFileSync(join(root, 'supabase/functions/portal-usuarios/index.ts'), 'utf8');
+  assert.match(inviteFn, /asigna el usuario desde la Presidencia/);
+  const viewJs = readFileSync(join(root, 'site/assets/portal/view.mjs'), 'utf8');
+  assert.match(viewJs, /PASSWORD_REQUIREMENTS_HINT/);
+  assert.match(PASSWORD_REQUIREMENTS_HINT, /minúscula/);
 });
 
 test('paint sincroniza data-sheet y atributos en document.body', () => {
