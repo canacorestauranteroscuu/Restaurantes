@@ -14,6 +14,7 @@ import {
 } from './routes.mjs';
 import { formatFecha, formatFechaCorta, formatMxn, hoyChihuahua, anioSugerido, aniosPermitidos } from './money.mjs';
 import { fechaCivilChihuahua } from './eventos.mjs';
+import { datePickerField } from './dateInput.mjs';
 import { safeHttpsUrl } from './validate.mjs';
 import {
   saludoChihuahua,
@@ -665,11 +666,11 @@ function renderCalendario(state) {
       <form id="evento-form" class="portal-form" novalidate>
         <div class="field"><label for="evt-titulo">Título</label><input class="input" id="evt-titulo" name="titulo" required></div>
         <div class="field-row">
-          <div class="field"><label for="evt-fecha">Fecha</label><input class="input" id="evt-fecha" name="fecha" type="date" required lang="es-MX"></div>
+          ${datePickerField({ id: 'evt-fecha', name: 'fecha', label: 'Fecha', required: true })}
           <div class="field"><label for="evt-hora">Hora de inicio</label><input class="input" id="evt-hora" name="hora" type="time" required></div>
         </div>
         <div class="field-row">
-          <div class="field"><label for="evt-fin-fecha">Fin (opcional)</label><input class="input" id="evt-fin-fecha" name="fin_fecha" type="date" lang="es-MX"></div>
+          ${datePickerField({ id: 'evt-fin-fecha', name: 'fin_fecha', label: 'Fin (opcional)' })}
           <div class="field"><label for="evt-fin-hora">Hora de fin</label><input class="input" id="evt-fin-hora" name="fin_hora" type="time"></div>
         </div>
         <div class="field"><label for="evt-lugar">Lugar</label><input class="input" id="evt-lugar" name="lugar"></div>
@@ -802,7 +803,9 @@ function renderRevisionDetail(p, state, lectura) {
       <div class="cb"><div class="ck">Cuota del servidor</div><div class="cv">${escapeHtml(esperado)}</div></div>
     </div>
     <div class="facts">
-      <div><div class="fk">Fecha del pago</div><div class="fv">${escapeHtml(formatFecha(p.fecha))}</div></div>
+      <div><div class="fk">Fecha del pago</div>
+        <div class="fv fv-fecha-long">${escapeHtml(formatFecha(p.fecha))}</div>
+        <div class="fv fv-fecha-short">${escapeHtml(formatFechaCorta(p.fecha))}</div></div>
       <div><div class="fk">Forma</div><div class="fv">${escapeHtml(METODO_LABEL[p.metodo] || p.metodo || '')}</div></div>
       <div><div class="fk">Tipo</div><div class="fv">${p.esSocioBase ? 'Renovación' : 'Membresía'}</div></div>
     </div>
@@ -873,7 +876,7 @@ function renderPortalRoleSelect(contact, state) {
   const tier = portalTierFromRoles(roles);
   if (!puedeCambiarRolesPortal(state.roles || [])) {
     const label = tier === 'mesa_directiva' ? 'Mesa directiva' : 'Socio';
-    return `<span class="chip chip-plain" title="Solo la presidencia puede cambiar este rol">${escapeHtml(label)}</span>`;
+    return `<span class="chip chip-plain" title="Solo la presidencia cambia los roles del portal.">${escapeHtml(label)}</span>`;
   }
   const disabled = uid === state.userId || state.busy;
   return `<label class="portal-role-field">
@@ -1076,7 +1079,8 @@ function renderApp(state) {
   const sheets = [];
   if (route.sheet === 'reportar' && showSocio(state)) sheets.push(renderReportarSheet(state));
   if (route.sheet === 'cuenta') sheets.push(renderCuentaSheet(state));
-  return `<body class="app" data-page="${escapeHtml(page)}"${overHero ? ' data-topbar="over"' : ''}>
+  const sheetAttr = route.sheet ? ` data-sheet="${escapeHtml(route.sheet)}"` : '';
+  return `<body class="app" data-page="${escapeHtml(page)}"${sheetAttr}${overHero ? ' data-topbar="over"' : ''}>
     ${shellSidebar(state, navPage)}
     ${shellTopbar(state, navPage, overHero)}
     <main class="main" id="contenido">${renderMainSection(state, route)}</main>

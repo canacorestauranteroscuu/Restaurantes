@@ -26,16 +26,34 @@ const headerRules = (() => {
     const t = line.trimEnd();
     if (!t.trim()) continue;
     if (/^\S/.test(t) && !t.startsWith(' ')) {
-      current = { pattern: t.trim(), headers: {} };
+      current = { pattern: t.trim(), headers: {}, detaches: [] };
       rules.push(current);
       continue;
     }
     const idx = t.indexOf(':');
     if (current && idx > 0) {
-      current.headers[t.slice(0, idx).trim().toLowerCase()] = t.slice(idx + 1).trim();
+      const name = t.slice(0, idx).trim();
+      if (name.startsWith('!')) {
+        current.detaches.push(name.slice(1).trim().toLowerCase());
+        continue;
+      }
+      current.headers[name.toLowerCase()] = t.slice(idx + 1).trim();
     }
   }
   return rules;
+})();
+
+const redirectRules = (() => {
+  const out = [];
+  for (const line of readFileSync(join(siteRoot, '_redirects'), 'utf8').split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const parts = t.split(/\s+/);
+    if (parts.length >= 3) {
+      out.push({ from: parts[0], to: parts[1], code: Number(parts[2], 10) || 301 });
+    }
+  }
+  return out;
 })();
 
 function pathMatchesHeader(urlPath, pattern) {
@@ -51,6 +69,9 @@ function responseHeadersFor(urlPath) {
   const merged = {};
   for (const rule of headerRules) {
     if (pathMatchesHeader(urlPath, rule.pattern)) {
+      for (const name of rule.detaches || []) {
+        delete merged[name];
+      }
       Object.assign(merged, rule.headers);
     }
   }
@@ -92,6 +113,12 @@ function listen(server) {
 
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
+  const redir = redirectRules.find((r) => r.from === url.pathname);
+  if (redir) {
+    res.writeHead(redir.code, { Location: redir.to });
+    res.end();
+    return;
+  }
   let rel = decodeURIComponent(url.pathname);
   if (rel.endsWith('/')) rel += 'index.html';
   const file = normalize(join(siteRoot, rel));
@@ -344,11 +371,21 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   const cspPortal = portalHeaders['content-security-policy'] || '';
   assert.match(cspPortal, /script-src 'self'/);
   assert.doesNotMatch(cspPortal, /script-src[^;]*unsafe-inline/);
+  assert.equal((cspPortal.match(/script-src/g) || []).length, 1);
   const rootHeaders = responseHeadersFor('/');
   assert.match(rootHeaders['content-security-policy'] || '', /script-src 'self' 'unsafe-inline'/);
+  const seccionHeaders = responseHeadersFor('/restauranteros/');
+  assert.match(seccionHeaders['content-security-policy'] || '', /script-src 'self' 'unsafe-inline'/);
+
+  const entrarRes = await page.request.get(`${base}/entrar/`, { maxRedirects: 0 });
+  assert.equal(entrarRes.status(), 301);
+  const entrarLoc = entrarRes.headers().location || '';
+  assert.ok(entrarLoc.endsWith('/portal/'), entrarLoc);
 
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.locator('header.site-header').waitFor();
+  await page.locator('a.nav-entrar').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('a.nav-entrar').first().getAttribute('href'), '/portal/');
   await page.locator('footer.site-footer').waitFor();
   await page.getByRole('link', { name: 'Socios' }).first().waitFor();
   assert.equal(await page.locator('#spinBtn').count(), 1);
@@ -369,6 +406,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
 
   await page.goto(`${base}/portal/?paso=codigo&email=correo-invalido`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
+  await page.getByText(/correo válido/).waitFor();
   assert.equal(new URL(page.url()).search, '');
 
   mode.role = 'socio';

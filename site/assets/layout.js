@@ -37,7 +37,7 @@ function mountSiteHeader(activeKey) {
       <nav class="nav-desktop" aria-label="Principal">${nav}</nav>
       <div class="header-actions">
         <a class="btn btn-ghost" href="${CANACO_GENERAL}" target="_blank" rel="noopener">CANACO General${externalIcon()}</a>
-        <a class="btn btn-primary nav-entrar" href="/entrar/">Entrar socios</a>
+        <a class="btn btn-primary nav-entrar" href="/portal/">Entrar socios</a>
         <button type="button" class="menu-toggle" id="menuToggle" aria-label="Abrir menú" aria-expanded="false">
           <span></span><span></span><span></span>
         </button>

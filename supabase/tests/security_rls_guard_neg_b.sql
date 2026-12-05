@@ -8,6 +8,7 @@ CREATE TABLE public.zz_appsec_guard_neg_b (
 );
 
 ALTER TABLE public.zz_appsec_guard_neg_b ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.zz_appsec_guard_neg_b FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.zz_appsec_guard_neg_b TO authenticated;
 
 \ir security_rls_guard.sql

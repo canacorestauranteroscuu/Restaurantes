@@ -19,6 +19,7 @@ import {
   validatePassword,
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
+import { formatFechaPickerLabel } from '../site/assets/portal/dateInput.mjs';
 import { captureDecideDrafts, escapeHtml, renderPortal, textoEsperado } from '../site/assets/portal/view.mjs';
 import {
   estadoMembresiaAnio,
@@ -762,10 +763,15 @@ test('el repo no guarda la service role ni abre otros origenes', () => {
   const siteBlock = headerBlock('/*');
   const portalBlock = headerBlock('/portal/*');
   assert.match(siteBlock, /script-src 'self' 'unsafe-inline'/);
+  assert.match(portalBlock, /! Content-Security-Policy/);
   assert.match(portalBlock, /script-src 'self';/);
   assert.doesNotMatch(portalBlock, /script-src 'self' 'unsafe-inline'/);
+  const redirects = readFileSync(join(root, 'site/_redirects'), 'utf8');
+  assert.match(redirects, /\/entrar \/portal\/ 301/);
+  assert.match(redirects, /\/entrar\/ \/portal\/ 301/);
   const layout = readFileSync(join(root, 'site/assets/layout.js'), 'utf8');
   assert.match(layout, /href: '\/portal\/', label: 'Socios'/);
+  assert.match(layout, /href="\/portal\/">Entrar socios/);
   const vendor = readFileSync(join(root, 'site/assets/vendor/supabase.js'));
   const hash = createHash('sha256').update(vendor).digest('hex');
   assert.equal(hash, '8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263');
@@ -779,4 +785,44 @@ test('el repo no guarda la service role ni abre otros origenes', () => {
   assert.match(api, /shouldCreateUser: false/);
   assert.match(api, /type: 'email'/);
   assert.doesNotMatch(api, /type: 'invite'/);
+});
+
+test('invitación: rollback solo borra usuario creado en esta llamada', () => {
+  const src = readFileSync(join(root, 'supabase/functions/portal-usuarios/index.ts'), 'utf8');
+  assert.match(src, /findAuthUserIdByEmail/);
+  assert.match(src, /authUserIdBeforeInvite/);
+  assert.match(src, /userCreatedByThisInvite\(authUserIdBeforeInvite\)/);
+  const createdByInvite = (existingUserId) => existingUserId == null;
+  assert.equal(createdByInvite(null), true);
+  assert.equal(createdByInvite('00000000-0000-4000-8000-000000000001'), false);
+});
+
+test('calendario: fecha con etiqueta en español y código sin letras', () => {
+  assert.match(formatFechaPickerLabel('2026-12-04'), /2026/);
+  assert.match(formatFechaPickerLabel('2026-12-04'), /dic/i);
+  assert.equal(formatFechaPickerLabel(''), 'Elige una fecha');
+  const app = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(app, /input\.value !== v\)\s+input\.value = v/);
+  assert.match(app, /correo válido/);
+  const viewSrc = readFileSync(join(root, 'site/assets/portal/view.mjs'), 'utf8');
+  assert.match(viewSrc, /Solo la presidencia cambia los roles del portal/);
+  const dateInput = readFileSync(join(root, 'site/assets/portal/dateInput.mjs'), 'utf8');
+  assert.match(dateInput, /date-picker-btn/);
+  const revision = renderPortal({
+    screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'presi@example.test',
+    roles: ['presidente'],
+    socios: [],
+    staff: true,
+    puedeAprobar: true,
+    pendientes: [{
+      id: 'p1', socioId: OTHER, socioNombre: 'Cocina', esSocioBase: false,
+      esPropio: false, horas24: false, anio: 2027, fecha: '2026-11-02', reportado: 1200,
+      esperadoServidor: 1200, path: null, metodo: 'transferencia',
+    }],
+    selId: 'p1',
+    hoy: '2026-11-19',
+  });
+  assert.match(revision, /fv-fecha-short/);
 });

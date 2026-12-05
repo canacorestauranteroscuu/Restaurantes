@@ -520,6 +520,32 @@ body.is-shot .mock-roles{display:none}
   animation:fade .2s ease both;
 }
 @media (max-width:1023px){.portal-toast{bottom:calc(var(--tabbar) + 88px)}}
+@media (max-width:1023px){
+  body.app[data-sheet] .portal-toast{
+    top:calc(44px + 54px + env(safe-area-inset-top,0px));
+    bottom:auto;
+  }
+}
+.date-picker-field{position:relative}
+.date-picker-native{
+  position:absolute;
+  width:1px;
+  height:1px;
+  opacity:0;
+  pointer-events:none;
+}
+.date-picker-btn{
+  width:100%;
+  text-align:left;
+  cursor:pointer;
+  font:inherit;
+  color:var(--ink);
+}
+.fv-fecha-short{display:none}
+@media (max-width:390px){
+  .fv-fecha-long{display:none}
+  .fv-fecha-short{display:block}
+}
 .portal-confirm-scrim{position:fixed;inset:0;background:rgba(7,27,51,.45);z-index:65}
 .portal-confirm{
   position:fixed;

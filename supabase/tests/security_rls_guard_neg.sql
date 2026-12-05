@@ -7,6 +7,8 @@ CREATE TABLE public.zz_appsec_guard_negative (
   id integer PRIMARY KEY
 );
 
+REVOKE ALL ON public.zz_appsec_guard_negative FROM PUBLIC, anon, authenticated;
+
 \ir security_rls_guard.sql
 
 SELECT 'negative test failed: guard should have rejected zz_appsec_guard_negative' AS result;

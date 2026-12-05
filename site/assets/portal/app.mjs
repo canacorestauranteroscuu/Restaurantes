@@ -4,6 +4,7 @@ import { anioSugerido, aniosPermitidos, hoyChihuahua, montoEsperado, tipoMembres
 import { RESEND_SECONDS, parseMonto, validateEmail } from './validate.mjs';
 import { motivoNecesario } from './errors.mjs';
 import { parseCodeDeepLink, stripCodeDeepLinkFromHistory } from './deepLink.mjs';
+import { bindDatePickers } from './dateInput.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 import { parseHash, normalizeRoute, hashFor } from './routes.mjs';
 import { canManageUsuarios } from './helpers.mjs';
@@ -105,6 +106,7 @@ function paint() {
   }
   root.innerHTML = html;
   syncCodeCells();
+  bindDatePickers(root);
   focusRouteHeading();
 }
 
@@ -120,6 +122,7 @@ function syncCodeCells() {
   if (!input || !wrap) return;
   const render = () => {
     const v = input.value.replace(/\D/g, '').slice(0, 6);
+    if (input.value !== v) input.value = v;
     const cells = [];
     for (let i = 0; i < 6; i += 1) {
       const ch = v[i];
@@ -350,6 +353,11 @@ async function boot() {
   try {
     const { data } = await client.auth.getSession();
     if (!data?.session) {
+      if (deep.invalidEmail) {
+        state.screen = 'login';
+        state.error = 'Ese enlace no trae un correo válido. Escríbelo aquí.';
+        return;
+      }
       if (applyInviteCodeDeepLink(deep)) return;
       state.screen = 'login';
       return;
@@ -819,6 +827,9 @@ root.addEventListener('click', async (event) => {
       form.querySelector('[name="fin_hora"]').value = end.hora;
       form.querySelector('[name="lugar"]').value = ev.lugar || '';
       form.querySelector('[name="minuta_url"]').value = ev.minutaUrl || '';
+      for (const el of form.querySelectorAll('.date-picker-native')) {
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
     }
     return;
   }

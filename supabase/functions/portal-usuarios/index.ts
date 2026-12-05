@@ -74,6 +74,28 @@ async function deleteAuthUser(admin: SupabaseClient, userId: string): Promise<vo
   }
 }
 
+/** Returns auth user id if the email already existed before inviteUserByEmail. */
+async function findAuthUserIdByEmail(
+  admin: SupabaseClient,
+  email: string,
+): Promise<string | null> {
+  const target = email.trim().toLowerCase();
+  let page = 1;
+  const perPage = 200;
+  for (;;) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error || !data?.users?.length) return null;
+    const hit = data.users.find((u) => u.email?.trim().toLowerCase() === target);
+    if (hit) return hit.id;
+    if (data.users.length < perPage) return null;
+    page += 1;
+  }
+}
+
+function userCreatedByThisInvite(existingUserId: string | null): boolean {
+  return existingUserId == null;
+}
+
 type MesaAuth = {
   userId: string;
   origin: string | null;
@@ -213,6 +235,8 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     return json({ error: "El teléfono del roster no es un celular válido de México" }, 400, origin);
   }
 
+  const authUserIdBeforeInvite = await findAuthUserIdByEmail(admin, email);
+
   const { error: reservaError } = await admin.rpc("reservar_slot_cuenta_socio", { p_socio_id: socioId });
   if (reservaError) {
     const msg = reservaError.message.includes("maximo 2")
@@ -234,7 +258,7 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
   }
 
   const invitedId = inviteData.user.id;
-  let userCreatedByInvite = true;
+  const userCreatedByInvite = userCreatedByThisInvite(authUserIdBeforeInvite);
 
   const rollbackInviteUser = async () => {
     if (!userCreatedByInvite) return;
