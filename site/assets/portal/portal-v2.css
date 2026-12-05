@@ -201,6 +201,8 @@ button{font:inherit;color:inherit}
 .drop{display:flex;align-items:center;gap:14px;padding:16px;border-radius:14px;border:1.5px dashed var(--border-strong);background:var(--surface)}
 .drop .di{width:44px;height:44px;border-radius:12px;background:#fff;display:grid;place-items:center;color:var(--blue);box-shadow:inset 0 0 0 1px var(--border)}
 .drop.has-file{border-style:solid;border-color:var(--border);background:#fff}
+.drop > span:has(.comprobante-filename){min-width:0}
+.comprobante-filename{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .server-box{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:var(--ink);color:#fff;margin:4px 0 18px}
 .server-box .v{font-family:var(--serif);font-size:24px;font-weight:700;margin-left:auto;font-variant-numeric:tabular-nums}
 .server-box .k{font-size:13px;color:rgba(255,255,255,.75)}
@@ -395,7 +397,7 @@ button{font:inherit;color:inherit}
 }
 
 /* ---------- Skeleton / estados ---------- */
-.sk{background:linear-gradient(90deg,#E9EEF5 0%,#F3F6FA 50%,#E9EEF5 100%);background-size:200% 100%;animation:sk 1.4s linear infinite;border-radius:8px}
+.sk{background:linear-gradient(90deg,#E9EEF5 0%,#F3F6FA 50%,#E9EEF5 100%);background-size:200% 100%;animation:sk 1.4s linear infinite;border-radius:var(--r-tile)}
 @keyframes sk{to{background-position:-200% 0}}
 .empty{text-align:center;padding:36px 24px}
 .empty .ei{width:64px;height:64px;border-radius:20px;margin:0 auto 14px;display:grid;place-items:center;background:var(--surface-2);color:var(--blue)}

@@ -973,10 +973,12 @@ root.addEventListener('change', (event) => {
     if (!file) {
       label.classList.remove('has-file');
       nameEl.textContent = 'Elige un archivo';
+      nameEl.removeAttribute('title');
       return;
     }
     label.classList.add('has-file');
     nameEl.textContent = file.name;
+    nameEl.setAttribute('title', file.name);
   }
 });
 

@@ -1070,7 +1070,11 @@ test('login: fallo al enviar código usa un solo mensaje neutro', () => {
   assert.equal(notFound, SEND_CODE_FAILURE_MESSAGE);
   const loginHtml = renderPortal({ screen: 'login', error: SEND_CODE_FAILURE_MESSAGE });
   assert.match(loginHtml, /Si tu correo está registrado/);
+  assert.match(loginHtml, /class="lock" role="status"/);
+  assert.doesNotMatch(loginHtml, /class="alert"/);
   assert.doesNotMatch(loginHtml, /Ya tienes una invitación/);
+  const loginOther = renderPortal({ screen: 'login', error: 'Demasiados intentos. Espera unos minutos antes de volver a intentarlo.' });
+  assert.match(loginOther, /class="alert"/);
 });
 
 test('sitio público: CSP permite beacon con slash en script-src', () => {
@@ -1092,9 +1096,13 @@ test('inicio: hoja cuenta por encima de ficha en 390px', () => {
 test('reportar pago: nombre de archivo en el control', () => {
   const viewJs = readFileSync(join(root, 'site/assets/portal/view.mjs'), 'utf8');
   const appJs = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  const css = readFileSync(join(root, 'site/assets/portal/portal-v2.css'), 'utf8');
   assert.match(viewJs, /comprobante-filename/);
   assert.match(appJs, /comprobante-filename/);
   assert.match(appJs, /nameEl\.textContent = file\.name/);
+  assert.match(appJs, /setAttribute\('title', file\.name\)/);
+  assert.match(css, /\.comprobante-filename\{[^}]*text-overflow:ellipsis/);
+  assert.match(css, /\.drop > span:has\(\.comprobante-filename\)\{min-width:0\}/);
   assert.match(appJs, /Elige un archivo/);
 });
 
@@ -1107,12 +1115,20 @@ test('inicio: carga de extras y enlace a directorio solo con slug', () => {
     route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
     roles: ['socio'],
     socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda' }],
+    membresias: [{ socio_id: SOCIO, anio: 2026, estado: 'activa' }],
+    cuotas: [{ anio: 2026, monto: 1200 }],
     staff: false,
     inicioExtrasReady: false,
     hoy: '2026-11-19',
   });
   assert.match(loading, /Cargando tu inicio/);
-  assert.match(loading, /aria-busy="true"/);
+  assert.match(loading, /class="hm"/);
+  assert.match(loading, /Membresía 2026/);
+  assert.match(loading, /Tu ficha en el directorio/);
+  assert.match(loading, /Próximo evento[\s\S]*class="sk"/);
+  assert.match(loading, /Último aviso[\s\S]*class="sk"/);
+  const css = readFileSync(join(root, 'site/assets/portal/portal-v2.css'), 'utf8');
+  assert.match(css, /\.sk\{[^}]*border-radius:var\(--r-tile\)/);
   const sinSlug = renderPortal({
     screen: 'app',
     route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },

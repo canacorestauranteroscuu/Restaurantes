@@ -17,6 +17,7 @@ import { fechaCivilChihuahua } from './eventos.mjs';
 import { datePickerField } from './dateInput.mjs';
 import { emptyEventoFormDraft } from './eventoForm.mjs';
 import { revisionQueueIntro } from './revisionCopy.mjs';
+import { SEND_CODE_FAILURE_MESSAGE } from './errors.mjs';
 import { PASSWORD_REQUIREMENTS_HINT } from './validate.mjs';
 import { safeHttpsUrl } from './validate.mjs';
 import {
@@ -106,6 +107,14 @@ export function escapeHtml(value) {
 function alertBox(message) {
   if (!message) return '';
   return `<p class="alert" role="alert">${svg('alert', 'ico-sm')}${escapeHtml(message)}</p>`;
+}
+
+function loginFormErrorMarkup(error) {
+  if (!error) return '';
+  if (error === SEND_CODE_FAILURE_MESSAGE) {
+    return `<p class="lock" role="status">${escapeHtml(error)}</p>`;
+  }
+  return alertBox(error);
 }
 
 function noticeBox(message) {
@@ -297,7 +306,7 @@ function renderLogin(state) {
         <p class="lead">Escribe el correo con el que te invitó la Sección y te enviaremos un código de 6 dígitos.</p>
         <form id="login-form" class="portal-form" novalidate>
           <div class="field"><label for="email">Correo</label><input class="input" id="email" name="email" type="email" autocomplete="username" inputmode="email" required value="${escapeHtml(state.email || '')}"></div>
-          ${alertBox(state.error)}
+          ${loginFormErrorMarkup(state.error)}
           <button class="btn btn-cta btn-lg btn-block" type="submit"${state.busy ? ' disabled' : ''}>Enviar código</button>
           <button type="button" class="btn btn-text btn-block" id="have-code" style="margin-top:6px"${state.busy ? ' disabled' : ''}>Ya tengo un código</button>
         </form>
@@ -509,28 +518,8 @@ function renderReportarSheet(state) {
   </section>`;
 }
 
-function renderInicioExtrasLoading(state) {
-  const socio = socioPrincipal(state);
-  const { saludo } = saludoChihuahua();
-  const nombre = socio?.nombre || 'Sección Restauranteros';
-  return `<div class="wrap" aria-busy="true">
-    <p class="sr-only" role="status">Cargando tu inicio…</p>
-    <section class="hero enter" aria-label="Bienvenida">${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-tacos-movil.webp')}
-      <div class="hero-row">
-        ${tileMarkup({ slug: socio?.slug, nombre, size: 'tile--lg', float: true, version: socio?.logoVersion })}
-        <div><p class="hi">${escapeHtml(saludo)}</p><h1 class="hn" tabindex="-1">${escapeHtml(nombre)}</h1></div>
-      </div>
-    </section>
-    <div class="grid-home">
-      <div class="card"><div class="sk" style="height:14px;width:45%"></div><div class="sk" style="height:40px;width:60%;margin-top:18px"></div></div>
-      <div class="card"><div class="sk" style="height:14px;width:55%"></div><div class="sk" style="height:72px;margin-top:18px"></div></div>
-      <div class="card"><div class="sk" style="height:14px;width:50%"></div><div class="sk" style="height:56px;margin-top:18px"></div></div>
-    </div>
-  </div>`;
-}
-
 function renderInicio(state) {
-  if (state.inicioExtrasReady === false) return renderInicioExtrasLoading(state);
+  const loadingExtras = state.inicioExtrasReady === false;
   const socio = socioPrincipal(state);
   const { saludo } = saludoChihuahua();
   const hoy = state.hoy || hoyChihuahua();
@@ -561,13 +550,23 @@ function renderInicio(state) {
       ${estNext ? `<div class="next-year"><span><strong>${year + 1}</strong></span>${estNext.chip ? `<span class="chip ${estNext.chipClass}"><span class="dot"></span>${escapeHtml(estNext.chip)}</span>` : `<span class="muted small">${escapeHtml(estNext.word)}</span>`}</div>` : ''}
     </section>`
     : '';
-  const eventoCard = `<section class="card enter" style="--i:2" aria-labelledby="h-ev">
+  const eventoCard = loadingExtras
+    ? `<section class="card enter" style="--i:2" aria-labelledby="h-ev" aria-busy="true">
+    <div class="card-head"><h2 class="card-title" id="h-ev">${svg('calendario', 'ico-sm')}Próximo evento</h2><a class="card-link" href="#/calendario">Calendario ${svg('arrow', 'ico-xs')}</a></div>
+    <div class="sk" style="height:72px;margin-top:12px"></div>
+  </section>`
+    : `<section class="card enter" style="--i:2" aria-labelledby="h-ev">
     <div class="card-head"><h2 class="card-title" id="h-ev">${svg('calendario', 'ico-sm')}Próximo evento</h2><a class="card-link" href="#/calendario">Calendario ${svg('arrow', 'ico-xs')}</a></div>
     ${ev
     ? `<div class="event-mini">${dateBlock(ev.inicio)}<div><p class="et">${escapeHtml(ev.titulo || 'Evento')}</p>${metaLine('clock', ev.hora || '')}${metaLine('pin', ev.lugar || '')}</div></div>`
     : `<p class="small muted">Sin eventos próximos · La fecha de la junta mensual se anuncia aquí.</p>`}
   </section>`;
-  const avisoCard = `<section class="card enter aviso-mini" style="--i:3" aria-labelledby="h-av">
+  const avisoCard = loadingExtras
+    ? `<section class="card enter aviso-mini" style="--i:3" aria-labelledby="h-av" aria-busy="true">
+    <div class="card-head"><h2 class="card-title" id="h-av">${svg('megaphone', 'ico-sm')}Último aviso</h2><a class="card-link" href="#/informacion">Avisos ${svg('arrow', 'ico-xs')}</a></div>
+    <div class="sk" style="height:56px;margin-top:12px"></div>
+  </section>`
+    : `<section class="card enter aviso-mini" style="--i:3" aria-labelledby="h-av">
     <div class="card-head"><h2 class="card-title" id="h-av">${svg('megaphone', 'ico-sm')}Último aviso</h2><a class="card-link" href="#/informacion">Avisos ${svg('arrow', 'ico-xs')}</a></div>
     ${aviso
     ? `<p class="at">${aviso.nuevo ? '<span class="new-dot" aria-label="Nuevo"></span>' : ''}${escapeHtml(aviso.titulo || aviso.headline || '')}</p><p>${escapeHtml(aviso.cuerpo || aviso.body || '')}</p>`
@@ -587,7 +586,9 @@ function renderInicio(state) {
   const noRest = showSocio(state) && !(state.socios || []).length
     ? `<section class="card empty enter"><div class="ei">${svg('store')}</div><h2 class="et">Tu cuenta aún no tiene restaurante</h2><p>La Sección hace ese vínculo al invitarte. Si ya deberías verlo, escríbenos.</p></section>`
     : '';
-  return `<div class="wrap">
+  const busyAttr = loadingExtras ? ' aria-busy="true"' : '';
+  return `<div class="wrap"${busyAttr}>
+    ${loadingExtras ? '<p class="sr-only" role="status">Cargando tu inicio…</p>' : ''}
     <section class="hero enter" aria-label="Bienvenida">${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-tacos-movil.webp')}
       <div class="hero-row">
         ${tileMarkup({ slug: socio?.slug, nombre, size: 'tile--lg', float: true, version: socio?.logoVersion })}

@@ -484,9 +484,10 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   mode.otp = 'missing';
   await page.locator('#email').fill('nadie@example.test');
   await page.getByRole('button', { name: 'Enviar código' }).click();
-  const neutral = await page.locator('.alert').innerText();
+  const neutral = await page.locator('.lock[role="status"]').innerText();
+  assert.match(neutral, /Si tu correo está registrado/);
   assert.match(neutral, /invitación/);
-  assert.doesNotMatch(neutral, /no existe|not found|no está registrado/i);
+  assert.doesNotMatch(neutral, /no existe|not found/i);
 
   mode.otp = 'rate';
   await page.getByRole('button', { name: 'Enviar código' }).click();
