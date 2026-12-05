@@ -774,7 +774,15 @@ test('el repo no guarda la service role ni abre otros origenes', () => {
   assert.match(portalBlock, /! Content-Security-Policy/);
   assert.match(
     portalBlock,
-    /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/,
+    /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\//,
+  );
+  assert.doesNotMatch(
+    portalBlock,
+    /script-src[^;]*https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js(?:\s|;|$)/,
+  );
+  assert.doesNotMatch(
+    portalBlock,
+    /script-src[^;]*https:\/\/static\.cloudflareinsights\.com(?:[';\s]|$)/,
   );
   assert.match(portalBlock, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
   assert.doesNotMatch(portalBlock, /script-src 'self' 'unsafe-inline'/);

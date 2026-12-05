@@ -373,9 +373,13 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.equal((cspPortal.match(/script-src/g) || []).length, 1);
   assert.match(
     cspPortal,
-    /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/,
+    /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\//,
   );
   assert.doesNotMatch(cspPortal, /script-src[^;]*unsafe-inline/);
+  assert.doesNotMatch(
+    cspPortal,
+    /script-src[^;]*https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js(?:\s|;|$)/,
+  );
   assert.doesNotMatch(
     cspPortal,
     /script-src[^;]*https:\/\/static\.cloudflareinsights\.com(?:[';\s]|$)/,
