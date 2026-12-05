@@ -3,6 +3,7 @@
 
 DROP VIEW IF EXISTS public.zz_appsec_neg_j;
 CREATE VIEW public.zz_appsec_neg_j AS SELECT 1::int AS n;
+REVOKE ALL ON public.zz_appsec_neg_j FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.zz_appsec_neg_j TO authenticated;
 
 \ir security_rls_guard.sql

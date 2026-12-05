@@ -6,6 +6,7 @@ CREATE TABLE public.zz_appsec_neg_d (id integer PRIMARY KEY);
 ALTER TABLE public.zz_appsec_neg_d ENABLE ROW LEVEL SECURITY;
 CREATE POLICY zz_appsec_neg_d_sel ON public.zz_appsec_neg_d
   FOR SELECT TO authenticated USING (true);
+REVOKE ALL ON public.zz_appsec_neg_d FROM PUBLIC, anon, authenticated;
 GRANT SELECT, TRUNCATE ON public.zz_appsec_neg_d TO authenticated;
 
 \ir security_rls_guard.sql

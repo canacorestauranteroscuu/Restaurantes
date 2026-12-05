@@ -26,4 +26,5 @@ jobs:
           python3 scripts/test_logo_standardize_v2.py
           python3 scripts/test_logo_version.py
           node --test scripts/test_portal.mjs
+          node --test scripts/test_portal_usuarios_invite.mjs
           node --test scripts/test_import_contactos.mjs

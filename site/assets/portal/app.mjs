@@ -1,9 +1,21 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.mjs';
 import { createPortalApi } from './api.mjs';
 import { anioSugerido, aniosPermitidos, hoyChihuahua, montoEsperado, tipoMembresia } from './money.mjs';
-import { RESEND_SECONDS, parseMonto, validateEmail } from './validate.mjs';
+import { RESEND_SECONDS, normalizeLoginCodeInput, parseMonto, validateEmail } from './validate.mjs';
 import { motivoNecesario } from './errors.mjs';
 import { parseCodeDeepLink, stripCodeDeepLinkFromHistory } from './deepLink.mjs';
+import { bindDatePickers } from './dateInput.mjs';
+import { syncPortalBodyFromOpenTag } from './bodySync.mjs';
+import {
+  combineEventoIso,
+  emptyEventoFormDraft,
+  eventoDraftFromFormData,
+  eventoDraftFromEvento,
+  eventoFormDraftAfterDelete,
+  shouldClearEventoFormDraftOnLeave,
+  applyEventosLoad,
+  reloadEventosCalendar,
+} from './eventoForm.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 import { parseHash, normalizeRoute, hashFor } from './routes.mjs';
 import { canManageUsuarios } from './helpers.mjs';
@@ -29,7 +41,10 @@ const state = {
   calView: 'proximos',
   infoTab: 'avisos',
   eventos: [],
-  eventosError: '',
+  eventosLoadError: '',
+  eventoFormError: '',
+  eventosRetrying: false,
+  eventoFormDraft: null,
   informacion: null,
   perfil: { nombre: '', telefono: '' },
   usuariosRestaurante: [],
@@ -65,7 +80,11 @@ const LOAD_ERROR = 'No pudimos cargar tu información. Si ya enviaste un aviso o
 
 function syncRouteFromHash() {
   const parsed = parseHash(location.hash);
-  state.route = normalizeRoute(parsed, state);
+  const nextRoute = normalizeRoute(parsed, state);
+  if (shouldClearEventoFormDraftOnLeave(state.route?.section, nextRoute.section)) {
+    state.eventoFormDraft = null;
+  }
+  state.route = nextRoute;
   if (parsed.sheet === 'reportar' || parsed.section === 'cuenta') {
     sheetReturnHash = state.routeBeforeSheet || '#/inicio';
   }
@@ -99,13 +118,44 @@ function paint() {
   let html = renderPortal(state);
   const bodyWrap = html.match(/^<body([^>]*)>([\s\S]*)<\/body>\s*$/);
   if (bodyWrap) {
-    const cls = bodyWrap[1].match(/class="([^"]*)"/);
-    document.body.className = cls ? cls[1] : 'portal-body';
+    syncPortalBodyFromOpenTag(document.body, bodyWrap[1]);
     html = bodyWrap[2];
   }
   root.innerHTML = html;
   syncCodeCells();
+  bindDatePickers(root);
+  bindCalendarioRetry(root);
   focusRouteHeading();
+  focusRevisionDecisionError();
+}
+
+function bindCalendarioRetry(host) {
+  const btn = host.querySelector('#retry-eventos-load');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    void retryEventosLoad();
+  });
+}
+
+async function retryEventosLoad() {
+  if (state.eventosRetrying) return;
+  await reloadEventosCalendar(state, () => api.loadEventos());
+  paint();
+}
+
+function focusRevisionDecisionError() {
+  if (!state.adminError || state.route?.section !== 'revision') return;
+  requestAnimationFrame(() => {
+    const box = root.querySelector('.decide-form .decide-inline-error');
+    const motivo = root.querySelector('.decide-form textarea[name="motivo"]');
+    if (box) box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (
+      motivo
+      && (state.adminError.includes('motivo') || state.adminError.includes('Motivo'))
+    ) {
+      motivo.focus({ preventScroll: true });
+    }
+  });
 }
 
 function focusRouteHeading() {
@@ -118,8 +168,13 @@ function syncCodeCells() {
   const input = document.getElementById('code');
   const wrap = root.querySelector('.code-cells');
   if (!input || !wrap) return;
+  const applyNormalized = () => {
+    const v = normalizeLoginCodeInput(input.value);
+    if (input.value !== v) input.value = v;
+    return v;
+  };
   const render = () => {
-    const v = input.value.replace(/\D/g, '').slice(0, 6);
+    const v = applyNormalized();
     const cells = [];
     for (let i = 0; i < 6; i += 1) {
       const ch = v[i];
@@ -131,6 +186,16 @@ function syncCodeCells() {
     if (submit) submit.disabled = state.busy || v.length < 6;
   };
   input.addEventListener('input', render);
+  input.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const clip = e.clipboardData?.getData('text') ?? '';
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.value = normalizeLoginCodeInput(
+      input.value.slice(0, start) + clip + input.value.slice(end),
+    );
+    render();
+  });
   const field = wrap.closest('.code-field');
   field?.addEventListener('click', () => input.focus());
   if (state.screen === 'code') input.focus();
@@ -196,44 +261,13 @@ async function loadRestaurantCount() {
   if (state.screen === 'login' || state.screen === 'code' || state.screen === 'loading') paint();
 }
 
-function combineEventoIso(fecha, hora) {
-  if (!fecha || !hora) return '';
-  const d = new Date(`${fecha}T${hora}:00`);
-  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
-}
-
-function splitEventoIso(iso) {
-  if (!iso) return { fecha: '', hora: '' };
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return { fecha: '', hora: '' };
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Chihuahua',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(d);
-  const get = (t) => parts.find((p) => p.type === t)?.value || '';
-  return {
-    fecha: `${get('year')}-${get('month')}-${get('day')}`,
-    hora: `${get('hour')}:${get('minute')}`,
-  };
-}
-
 async function loadExtras() {
   const [ev, info, perfil] = await Promise.all([
     api.loadEventos(),
     api.loadInformacion(),
     api.loadPerfil(),
   ]);
-  if (ev.ok) {
-    state.eventos = ev.eventos;
-    state.eventosError = '';
-  } else {
-    state.eventosError = ev.message || 'No pudimos cargar el calendario.';
-  }
+  applyEventosLoad(state, ev);
   if (info.ok) state.informacion = info.informacion;
   if (perfil.ok) {
     state.perfil = perfil.perfil;
@@ -350,6 +384,11 @@ async function boot() {
   try {
     const { data } = await client.auth.getSession();
     if (!data?.session) {
+      if (deep.invalidEmail) {
+        state.screen = 'login';
+        state.error = 'Ese enlace no trae un correo válido. Escríbelo aquí.';
+        return;
+      }
       if (applyInviteCodeDeepLink(deep)) return;
       state.screen = 'login';
       return;
@@ -558,16 +597,18 @@ root.addEventListener('submit', async (event) => {
     return;
   }
   if (form.id === 'evento-form') {
-    state.busy = true;
-    state.eventosError = '';
-    paint();
     const data = new FormData(form);
+    state.eventoFormDraft = eventoDraftFromFormData(data, form.dataset.id || state.eventoFormDraft?.id || '');
+    state.busy = true;
+    state.eventoFormError = '';
+    paint();
     const inicio = combineEventoIso(data.get('fecha'), data.get('hora'));
     const finFecha = data.get('fin_fecha');
     const finHora = data.get('fin_hora');
     const fin = finFecha && finHora ? combineEventoIso(finFecha, finHora) : null;
+    const draft = state.eventoFormDraft;
     const result = await api.saveEvento({
-      id: form.dataset.id || '',
+      id: draft.id || '',
       titulo: data.get('titulo'),
       descripcion: data.get('descripcion'),
       inicio,
@@ -577,19 +618,17 @@ root.addEventListener('submit', async (event) => {
     });
     state.busy = false;
     if (!result.ok) {
-      state.eventosError = result.message;
+      state.eventoFormError = result.message;
       paint();
       return;
     }
-    const ev = await api.loadEventos();
-    if (ev.ok) state.eventos = ev.eventos;
-    form.reset();
-    delete form.dataset.id;
+    applyEventosLoad(state, await api.loadEventos());
+    state.eventoFormDraft = null;
     paint();
     return;
   }
   if (form.classList.contains('invite-user-form')) {
-    state.cuentaError = 'Use el botón Invitar en el roster del restaurante.';
+    state.cuentaError = 'Usa el botón Invitar en el roster del restaurante.';
     paint();
     return;
   }
@@ -639,6 +678,7 @@ root.addEventListener('submit', async (event) => {
         });
       if (!result.ok) {
         state.adminError = result.message;
+        paint();
         return;
       }
       const opened = await reloadHome();
@@ -718,14 +758,12 @@ root.addEventListener('click', async (event) => {
     try {
       const result = await api.comprobanteFirmado(btn.dataset.comprobantePath);
       if (!result.ok) {
-        state.adminError = result.message;
-        paint();
+        showToast(result.message);
         return;
       }
       window.open(result.url, '_blank', 'noopener');
     } catch {
-      state.adminError = 'No pudimos preparar la descarga. Intenta de nuevo.';
-      paint();
+      showToast('No pudimos preparar la descarga. Intenta de nuevo.');
     } finally {
       if (btn.isConnected) btn.disabled = false;
     }
@@ -795,30 +833,27 @@ root.addEventListener('click', async (event) => {
     const result = await api.deleteEvento(btn.dataset.deleteEvento);
     state.busy = false;
     if (!result.ok) {
-      state.eventosError = result.message;
+      state.eventoFormError = result.message;
       paint();
       return;
     }
-    const ev = await api.loadEventos();
-    if (ev.ok) state.eventos = ev.eventos;
+    applyEventosLoad(state, await api.loadEventos());
+    state.eventoFormDraft = eventoFormDraftAfterDelete(state.eventoFormDraft, btn.dataset.deleteEvento);
+    paint();
+    return;
+  }
+  if (btn.dataset.cancelEventoEdit != null || btn.dataset.newEvento != null) {
+    state.eventoFormDraft = null;
+    state.eventoFormError = '';
     paint();
     return;
   }
   if (btn.dataset.editEvento) {
-    const form = document.getElementById('evento-form');
     const ev = state.eventos.find((e) => e.id === btn.dataset.editEvento);
-    if (form && ev) {
-      form.dataset.id = ev.id;
-      form.querySelector('[name="titulo"]').value = ev.titulo;
-      form.querySelector('[name="descripcion"]').value = ev.descripcion || '';
-      const start = splitEventoIso(ev.inicio);
-      const end = splitEventoIso(ev.fin);
-      form.querySelector('[name="fecha"]').value = start.fecha;
-      form.querySelector('[name="hora"]').value = start.hora;
-      form.querySelector('[name="fin_fecha"]').value = end.fecha;
-      form.querySelector('[name="fin_hora"]').value = end.hora;
-      form.querySelector('[name="lugar"]').value = ev.lugar || '';
-      form.querySelector('[name="minuta_url"]').value = ev.minutaUrl || '';
+    if (ev) {
+      state.eventoFormDraft = eventoDraftFromEvento(ev);
+      state.eventoFormError = '';
+      paint();
     }
     return;
   }

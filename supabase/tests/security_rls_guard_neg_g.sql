@@ -9,6 +9,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$ SELECT 1 $$;
 
+REVOKE ALL ON FUNCTION public.zz_appsec_neg_g() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.zz_appsec_neg_g() TO authenticated;
 
 \ir security_rls_guard.sql

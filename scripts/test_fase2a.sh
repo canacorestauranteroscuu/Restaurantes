@@ -109,17 +109,30 @@ if [[ -f "$ROOT/supabase/tests/security_rls_guard.sql" ]]; then
     cat /tmp/appsec_neg.out >&2
     exit 1
   fi
-  if ! grep -q 'AppSec public schema guard failed' /tmp/appsec_neg.out; then
-    echo "AppSec negative test failed: expected guard error message" >&2
+  if ! grep -q '\[RLS disabled\]' /tmp/appsec_neg.out; then
+    echo "AppSec negative test failed: security_rls_guard_neg.sql expected [RLS disabled]" >&2
     cat /tmp/appsec_neg.out >&2
     exit 1
   fi
+  declare -A appsec_neg_tag=(
+    [security_rls_guard_neg_b.sql]='[privilege without RLS policy]'
+    [security_rls_guard_neg_c.sql]='[anon/PUBLIC EXECUTE]'
+    [security_rls_guard_neg_d.sql]='[TRUNCATE grant]'
+    [security_rls_guard_neg_e.sql]='[view/matview grant]'
+    [security_rls_guard_neg_f.sql]='[policy TO anon]'
+    [security_rls_guard_neg_f_public.sql]='[policy TO public]'
+    [security_rls_guard_neg_g.sql]='[SECURITY DEFINER authenticated]'
+    [security_rls_guard_neg_h.sql]='[grant TO PUBLIC]'
+    [security_rls_guard_neg_i.sql]='[MAINTAIN/REFERENCES/TRIGGER grant]'
+    [security_rls_guard_neg_j.sql]='[view without security_invoker]'
+  )
   for neg in \
     security_rls_guard_neg_b.sql \
     security_rls_guard_neg_c.sql \
     security_rls_guard_neg_d.sql \
     security_rls_guard_neg_e.sql \
     security_rls_guard_neg_f.sql \
+    security_rls_guard_neg_f_public.sql \
     security_rls_guard_neg_g.sql \
     security_rls_guard_neg_h.sql \
     security_rls_guard_neg_i.sql \
@@ -135,6 +148,7 @@ if [[ -f "$ROOT/supabase/tests/security_rls_guard.sql" ]]; then
         DROP TABLE IF EXISTS public.zz_appsec_guard_neg_b;
         DROP TABLE IF EXISTS public.zz_appsec_neg_d;
         DROP TABLE IF EXISTS public.zz_appsec_neg_f;
+        DROP TABLE IF EXISTS public.zz_appsec_neg_f_pub;
         DROP TABLE IF EXISTS public.zz_appsec_neg_h;
         DROP TABLE IF EXISTS public.zz_appsec_neg_i;
         DROP FUNCTION IF EXISTS public.zz_appsec_guard_fn();
@@ -145,8 +159,9 @@ if [[ -f "$ROOT/supabase/tests/security_rls_guard.sql" ]]; then
         cat "/tmp/appsec_${neg}.out" >&2
         exit 1
       fi
-      if ! grep -q 'AppSec public schema guard failed' "/tmp/appsec_${neg}.out"; then
-        echo "AppSec negative test failed: $neg expected guard error" >&2
+      want="${appsec_neg_tag[$neg]}"
+      if ! grep -qF "$want" "/tmp/appsec_${neg}.out"; then
+        echo "AppSec negative test failed: $neg expected tag $want" >&2
         cat "/tmp/appsec_${neg}.out" >&2
         exit 1
       fi

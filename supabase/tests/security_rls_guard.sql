@@ -158,15 +158,23 @@ BEGIN
     lines := array_append(lines, format('[TRUNCATE grant] public.%I', r.name));
   END LOOP;
 
-  -- (f) RLS policies explicitly TO anon on public tables.
+  -- (f) RLS policies explicitly TO anon or PUBLIC on public tables.
   FOR r IN
-    SELECT DISTINCT tablename AS name, policyname
+    SELECT DISTINCT tablename AS name, policyname, roles
     FROM pg_policies
     WHERE schemaname = 'public'
-      AND roles @> ARRAY['anon']::name[]
+      AND (
+        roles @> ARRAY['anon']::name[]
+        OR roles @> ARRAY['public']::name[]
+      )
     ORDER BY 1, 2
   LOOP
-    lines := array_append(lines, format('[policy TO anon] public.%I policy %I', r.name, r.policyname));
+    IF r.roles @> ARRAY['anon']::name[] THEN
+      lines := array_append(lines, format('[policy TO anon] public.%I policy %I', r.name, r.policyname));
+    END IF;
+    IF r.roles @> ARRAY['public']::name[] THEN
+      lines := array_append(lines, format('[policy TO public] public.%I policy %I', r.name, r.policyname));
+    END IF;
   END LOOP;
 
   -- (g) SECURITY DEFINER public functions executable by authenticated must be allowlisted.

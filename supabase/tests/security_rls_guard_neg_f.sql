@@ -4,6 +4,7 @@
 DROP TABLE IF EXISTS public.zz_appsec_neg_f;
 CREATE TABLE public.zz_appsec_neg_f (id integer PRIMARY KEY);
 ALTER TABLE public.zz_appsec_neg_f ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.zz_appsec_neg_f FROM PUBLIC, anon, authenticated;
 CREATE POLICY zz_appsec_neg_f_anon ON public.zz_appsec_neg_f
   FOR SELECT TO anon USING (false);
 
