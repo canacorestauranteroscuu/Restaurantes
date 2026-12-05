@@ -404,6 +404,21 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.equal(new URL(page.url()).search, '');
   assert.equal(await page.locator('#code').inputValue(), '');
 
+  for (const [pasted, expected] of [
+    ['12 34-56', '123456'],
+    ['123 456', '123456'],
+    ['12ab34cd', '1234'],
+  ]) {
+    await page.locator('#code').click();
+    await page.locator('#code').evaluate((el, text) => {
+      el.value = '';
+      const dt = new DataTransfer();
+      dt.setData('text/plain', text);
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, pasted);
+    assert.equal(await page.locator('#code').inputValue(), expected, `paste: ${pasted}`);
+  }
+
   await page.goto(`${base}/portal/?paso=codigo&email=correo-invalido`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   await page.getByText(/correo válido/).waitFor();

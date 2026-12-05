@@ -1,5 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import {
+  executeInviteRoleRollback,
+  findAuthUserIdByEmail as findAuthUserIdByEmailImpl,
+  inviteAbortIfLookupFailed,
+  inviteRoleRollbackPlan,
+  userCreatedByThisInvite,
+} from "./invite_helpers.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://sercanaco.com",
@@ -74,26 +81,14 @@ async function deleteAuthUser(admin: SupabaseClient, userId: string): Promise<vo
   }
 }
 
-/** Returns auth user id if the email already existed before inviteUserByEmail. */
-async function findAuthUserIdByEmail(
+async function lookupAuthUserIdByEmail(
   admin: SupabaseClient,
   email: string,
-): Promise<string | null> {
-  const target = email.trim().toLowerCase();
-  let page = 1;
-  const perPage = 200;
-  for (;;) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
-    if (error || !data?.users?.length) return null;
-    const hit = data.users.find((u) => u.email?.trim().toLowerCase() === target);
-    if (hit) return hit.id;
-    if (data.users.length < perPage) return null;
-    page += 1;
-  }
-}
-
-function userCreatedByThisInvite(existingUserId: string | null): boolean {
-  return existingUserId == null;
+) {
+  return findAuthUserIdByEmailImpl(
+    (opts) => admin.auth.admin.listUsers(opts),
+    email,
+  );
 }
 
 type MesaAuth = {
@@ -235,7 +230,12 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     return json({ error: "El teléfono del roster no es un celular válido de México" }, 400, origin);
   }
 
-  const authUserIdBeforeInvite = await findAuthUserIdByEmail(admin, email);
+  const authLookup = await lookupAuthUserIdByEmail(admin, email);
+  const lookupGate = inviteAbortIfLookupFailed(authLookup);
+  if (lookupGate.abort) {
+    return json({ error: lookupGate.error }, lookupGate.status, origin);
+  }
+  const authUserIdBeforeInvite = lookupGate.userId;
 
   const { error: reservaError } = await admin.rpc("reservar_slot_cuenta_socio", { p_socio_id: socioId });
   if (reservaError) {
@@ -245,6 +245,8 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     return json({ error: msg }, 409, origin);
   }
 
+  // Dos invitaciones simultáneas al mismo correo nuevo pueden pasar la búsqueda antes de crear la cuenta;
+  // inviteUserByEmail puede fallar en la segunda o reutilizar el usuario recién creado (TOCTOU).
   const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
     email,
     { redirectTo: "https://sercanaco.com/portal/" },
@@ -260,10 +262,27 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
   const invitedId = inviteData.user.id;
   const userCreatedByInvite = userCreatedByThisInvite(authUserIdBeforeInvite);
 
+  const rollbackInviteRoles = async (socioRoleAddedByThisInvite: boolean) => {
+    const plan = inviteRoleRollbackPlan({
+      userCreatedByInvite,
+      socioRoleAddedByThisInvite,
+    });
+    await executeInviteRoleRollback(admin, invitedId, plan);
+  };
+
   const rollbackInviteUser = async () => {
     if (!userCreatedByInvite) return;
     await deleteAuthUser(admin, invitedId);
   };
+
+  const { data: existingSocioRole } = await admin
+    .from("usuario_roles")
+    .select("rol")
+    .eq("user_id", invitedId)
+    .eq("rol", "socio")
+    .maybeSingle();
+  const socioRoleExistedBefore = !!existingSocioRole;
+  const socioRoleAddedByThisInvite = !socioRoleExistedBefore;
 
   const { error: roleError } = await admin.from("usuario_roles").upsert(
     { user_id: invitedId, rol: "socio" },
@@ -280,7 +299,7 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     user_id: invitedId,
   });
   if (cuentaError) {
-    await admin.from("usuario_roles").delete().eq("user_id", invitedId);
+    await rollbackInviteRoles(socioRoleAddedByThisInvite);
     await rollbackInviteUser();
     if (cuentaError.message.includes("maximo 2 cuentas")) {
       return json({ error: "Este restaurante ya tiene el máximo de 2 usuarios" }, 409, origin);
@@ -300,7 +319,7 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     .eq("id", contactoId);
   if (contactoLinkError) {
     await admin.from("cuentas_socio").delete().eq("socio_id", socioId).eq("user_id", invitedId);
-    await admin.from("usuario_roles").delete().eq("user_id", invitedId);
+    await rollbackInviteRoles(socioRoleAddedByThisInvite);
     await rollbackInviteUser();
     console.error("invite_contacto_link_failed", invitedId, contactoLinkError.message);
     return json({ error: "No se pudo vincular el contacto del roster" }, 500, origin);

@@ -324,7 +324,7 @@ function renderCode(state) {
         <label class="lbl" for="code" style="font-weight:600;font-size:14px;display:block;margin-bottom:6px">Código</label>
         <div class="code-field">
           <div class="code-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-          <input id="code" name="code" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="6" pattern="[0-9]{6}" required aria-label="Código de 6 dígitos">
+          <input id="code" name="code" class="code-input" type="text" inputmode="numeric" autocomplete="one-time-code" minlength="6" pattern="[0-9]{6}" required aria-label="Código de 6 dígitos">
         </div>
         ${alertBox(state.error)}
         <button class="btn btn-cta btn-lg btn-block" type="submit" style="margin-top:16px"${state.busy ? ' disabled' : ''}>Entrar</button>
@@ -985,7 +985,7 @@ function renderCuentaSheet(state) {
     : '';
   const adminRosterHint = roles.includes('presidente')
     ? 'Hasta 2 usuarios por ficha. Invita desde el roster; cambia el rol del portal con confirmación.'
-    : 'Hasta 2 usuarios por ficha. Invita desde el roster. Los roles del portal solo los cambia la presidencia (consulta).';
+    : 'Hasta 2 usuarios por ficha. Invita desde el roster. Solo la presidencia cambia los roles del portal.';
   const adminList = canManageUsuarios(roles)
     ? `<p class="set-group-title">Usuarios por restaurante (mesa directiva)</p>
       <p class="hint">${adminRosterHint}</p>

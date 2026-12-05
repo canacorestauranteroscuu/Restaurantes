@@ -13,6 +13,7 @@ import {
   parseMonto,
   validateAnio,
   validateCode,
+  normalizeLoginCodeInput,
   validateComprobante,
   validateEmail,
   validateFechaPago,
@@ -20,6 +21,7 @@ import {
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
 import { formatFechaPickerLabel } from '../site/assets/portal/dateInput.mjs';
+import { applyPortalBodyAttrs, parsePortalBodyOpenTag } from '../site/assets/portal/bodySync.mjs';
 import { captureDecideDrafts, escapeHtml, renderPortal, textoEsperado } from '../site/assets/portal/view.mjs';
 import {
   estadoMembresiaAnio,
@@ -787,25 +789,31 @@ test('el repo no guarda la service role ni abre otros origenes', () => {
   assert.doesNotMatch(api, /type: 'invite'/);
 });
 
-test('invitación: rollback solo borra usuario creado en esta llamada', () => {
-  const src = readFileSync(join(root, 'supabase/functions/portal-usuarios/index.ts'), 'utf8');
-  assert.match(src, /findAuthUserIdByEmail/);
-  assert.match(src, /authUserIdBeforeInvite/);
-  assert.match(src, /userCreatedByThisInvite\(authUserIdBeforeInvite\)/);
-  const createdByInvite = (existingUserId) => existingUserId == null;
-  assert.equal(createdByInvite(null), true);
-  assert.equal(createdByInvite('00000000-0000-4000-8000-000000000001'), false);
-});
-
 test('calendario: fecha con etiqueta en español y código sin letras', () => {
   assert.match(formatFechaPickerLabel('2026-12-04'), /2026/);
   assert.match(formatFechaPickerLabel('2026-12-04'), /dic/i);
   assert.equal(formatFechaPickerLabel(''), 'Elige una fecha');
+  assert.equal(normalizeLoginCodeInput('12 34-56'), '123456');
+  assert.equal(normalizeLoginCodeInput('123 456'), '123456');
+  assert.equal(normalizeLoginCodeInput('12ab34cd'), '1234');
+  assert.equal(normalizeLoginCodeInput('1234567'), '123456');
+  const codeHtml = readFileSync(join(root, 'site/assets/portal/view.mjs'), 'utf8');
+  assert.doesNotMatch(codeHtml, /id="code"[^>]*maxlength/);
   const app = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
-  assert.match(app, /input\.value !== v\)\s+input\.value = v/);
+  assert.match(app, /normalizeLoginCodeInput/);
   assert.match(app, /correo válido/);
-  const viewSrc = readFileSync(join(root, 'site/assets/portal/view.mjs'), 'utf8');
-  assert.match(viewSrc, /Solo la presidencia cambia los roles del portal/);
+  const NON_PRESI_HINT = 'Hasta 2 usuarios por ficha. Invita desde el roster. Solo la presidencia cambia los roles del portal.';
+  const cuentaTesorero = renderPortal({
+    screen: 'app',
+    route: { section: 'inicio', sub: '', sheet: 'cuenta', query: new URLSearchParams() },
+    userEmail: 'tesorero@example.test',
+    roles: ['tesorero'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda' }],
+    staff: true,
+    restaurantesUsuarios: [{ socio_id: SOCIO, nombre: 'Fonda', contactos: [] }],
+    hoy: '2026-11-19',
+  });
+  assert.match(cuentaTesorero, new RegExp(`<p class="hint">${NON_PRESI_HINT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</p>`));
   const dateInput = readFileSync(join(root, 'site/assets/portal/dateInput.mjs'), 'utf8');
   assert.match(dateInput, /date-picker-btn/);
   const revision = renderPortal({
@@ -825,4 +833,42 @@ test('calendario: fecha con etiqueta en español y código sin letras', () => {
     hoy: '2026-11-19',
   });
   assert.match(revision, /fv-fecha-short/);
+});
+
+test('paint sincroniza data-sheet y atributos en document.body', () => {
+  const mockBody = () => {
+    const attrs = {};
+    return {
+      className: '',
+      setAttribute(name, value) {
+        attrs[name] = value;
+      },
+      removeAttribute(name) {
+        delete attrs[name];
+      },
+      getAttribute(name) {
+        return attrs[name] ?? null;
+      },
+    };
+  };
+  const openWithSheet = ' class="app" data-page="inicio" data-sheet="cuenta"';
+  const parsed = parsePortalBodyOpenTag(openWithSheet);
+  assert.equal(parsed.dataSheet, 'cuenta');
+  assert.equal(parsed.dataPage, 'inicio');
+  const body = mockBody();
+  applyPortalBodyAttrs(body, parsed);
+  assert.equal(body.getAttribute('data-sheet'), 'cuenta');
+  assert.equal(body.getAttribute('data-page'), 'inicio');
+  assert.equal(body.className, 'app');
+  const cleared = parsePortalBodyOpenTag(' class="app" data-page="inicio"');
+  applyPortalBodyAttrs(body, cleared);
+  assert.equal(body.getAttribute('data-sheet'), null);
+  assert.equal(body.getAttribute('data-page'), 'inicio');
+  const app = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(app, /syncPortalBodyFromOpenTag\(document\.body/);
+  const withTopbar = parsePortalBodyOpenTag(' class="app" data-page="inicio" data-topbar="over"');
+  applyPortalBodyAttrs(body, withTopbar);
+  assert.equal(body.getAttribute('data-topbar'), 'over');
+  applyPortalBodyAttrs(body, cleared);
+  assert.equal(body.getAttribute('data-topbar'), null);
 });

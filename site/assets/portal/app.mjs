@@ -1,10 +1,11 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config.mjs';
 import { createPortalApi } from './api.mjs';
 import { anioSugerido, aniosPermitidos, hoyChihuahua, montoEsperado, tipoMembresia } from './money.mjs';
-import { RESEND_SECONDS, parseMonto, validateEmail } from './validate.mjs';
+import { RESEND_SECONDS, normalizeLoginCodeInput, parseMonto, validateEmail } from './validate.mjs';
 import { motivoNecesario } from './errors.mjs';
 import { parseCodeDeepLink, stripCodeDeepLinkFromHistory } from './deepLink.mjs';
 import { bindDatePickers } from './dateInput.mjs';
+import { syncPortalBodyFromOpenTag } from './bodySync.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 import { parseHash, normalizeRoute, hashFor } from './routes.mjs';
 import { canManageUsuarios } from './helpers.mjs';
@@ -100,8 +101,7 @@ function paint() {
   let html = renderPortal(state);
   const bodyWrap = html.match(/^<body([^>]*)>([\s\S]*)<\/body>\s*$/);
   if (bodyWrap) {
-    const cls = bodyWrap[1].match(/class="([^"]*)"/);
-    document.body.className = cls ? cls[1] : 'portal-body';
+    syncPortalBodyFromOpenTag(document.body, bodyWrap[1]);
     html = bodyWrap[2];
   }
   root.innerHTML = html;
@@ -120,9 +120,13 @@ function syncCodeCells() {
   const input = document.getElementById('code');
   const wrap = root.querySelector('.code-cells');
   if (!input || !wrap) return;
-  const render = () => {
-    const v = input.value.replace(/\D/g, '').slice(0, 6);
+  const applyNormalized = () => {
+    const v = normalizeLoginCodeInput(input.value);
     if (input.value !== v) input.value = v;
+    return v;
+  };
+  const render = () => {
+    const v = applyNormalized();
     const cells = [];
     for (let i = 0; i < 6; i += 1) {
       const ch = v[i];
@@ -134,6 +138,16 @@ function syncCodeCells() {
     if (submit) submit.disabled = state.busy || v.length < 6;
   };
   input.addEventListener('input', render);
+  input.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const clip = e.clipboardData?.getData('text') ?? '';
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.value = normalizeLoginCodeInput(
+      input.value.slice(0, start) + clip + input.value.slice(end),
+    );
+    render();
+  });
   const field = wrap.closest('.code-field');
   field?.addEventListener('click', () => input.focus());
   if (state.screen === 'code') input.focus();

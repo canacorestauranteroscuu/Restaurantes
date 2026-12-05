@@ -17,8 +17,13 @@ export function validateEmail(raw) {
   return { ok: true, email };
 }
 
+/** Strip non-digits and cap at 6 (login OTP field; no maxlength on the input). */
+export function normalizeLoginCodeInput(raw) {
+  return String(raw ?? '').replace(/\D/g, '').slice(0, 6);
+}
+
 export function validateCode(raw) {
-  const code = String(raw || '').trim();
+  const code = normalizeLoginCodeInput(raw);
   if (!/^\d{6}$/.test(code)) {
     return { ok: false, error: 'El código tiene 6 dígitos.' };
   }
