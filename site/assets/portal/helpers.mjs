@@ -20,6 +20,13 @@ export function saludoChihuahua(now = new Date()) {
   return { saludo: word, hoy, parts };
 }
 
+/** Public directory ficha URL when the socio has a slug (anchor #r-<slug>). */
+export function directorioFichaHref(socio) {
+  const slug = String(socio?.slug || '').trim();
+  if (!slug) return '';
+  return `/restaurantes/#r-${slug}`;
+}
+
 export function logoUrl(slug, version) {
   if (!slug) return '';
   const v = version ? `?v=${encodeURIComponent(version)}` : '';

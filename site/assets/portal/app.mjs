@@ -45,6 +45,7 @@ const state = {
   eventoFormError: '',
   eventosRetrying: false,
   eventoFormDraft: null,
+  inicioExtrasReady: true,
   informacion: null,
   perfil: { nombre: '', telefono: '' },
   usuariosRestaurante: [],
@@ -317,10 +318,14 @@ function applyHome(data) {
     esperadoMonto: null,
   });
   state.route = normalizeRoute(parseHash(location.hash), state);
+  state.inicioExtrasReady = false;
   paint();
   refreshPreview();
   loadExtras().then(() => {
-    if (state.screen === 'app') paint();
+    if (state.screen === 'app') {
+      state.inicioExtrasReady = true;
+      paint();
+    }
   });
 }
 
@@ -962,7 +967,18 @@ root.addEventListener('change', (event) => {
   }
   if (event.target?.id === 'comprobante') {
     const label = event.target.closest('label.drop');
-    if (label && event.target.files?.[0]) label.classList.add('has-file');
+    const nameEl = label?.querySelector('.comprobante-filename');
+    const file = event.target.files?.[0];
+    if (!label || !nameEl) return;
+    if (!file) {
+      label.classList.remove('has-file');
+      nameEl.textContent = 'Elige un archivo';
+      nameEl.removeAttribute('title');
+      return;
+    }
+    label.classList.add('has-file');
+    nameEl.textContent = file.name;
+    nameEl.setAttribute('title', file.name);
   }
 });
 

@@ -1,6 +1,9 @@
 function blob(error) {
-  return `${error?.code || ''} ${error?.message || ''} ${error?.msg || ''} ${error?.error_code || ''}`.toLowerCase();
+  return `${error?.code || ''} ${error?.message || ''} ${error?.msg || ''} ${error?.error_code || ''} ${error?.status || ''}`.toLowerCase();
 }
+
+export const SEND_CODE_FAILURE_MESSAGE =
+  'Si tu correo está registrado te enviamos un código; si te invitaron, revisa el correo de tu invitación.';
 
 export function mapAuthError(error, phase) {
   const text = blob(error);
@@ -29,7 +32,7 @@ export function mapAuthError(error, phase) {
       || text.includes('user_not_found')
     )
   ) {
-    return 'No pudimos enviar el código. El acceso es solo por invitación de la Sección.';
+    return SEND_CODE_FAILURE_MESSAGE;
   }
   if (phase === 'password' && (text.includes('weak') || text.includes('password'))) {
     return 'La contraseña no cumple la política del portal. Usa al menos 10 caracteres, con mayúscula, minúscula, dígito y símbolo.';

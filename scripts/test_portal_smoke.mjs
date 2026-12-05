@@ -387,12 +387,12 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.match(cspPortal, /connect-src[^;]*https:\/\/cloudflareinsights\.com(?:\s|;|$)/);
   const rootHeaders = responseHeadersFor('/');
   const rootCsp = rootHeaders['content-security-policy'] || '';
-  assert.match(rootCsp, /script-src 'self' 'unsafe-inline'/);
-  assert.doesNotMatch(rootCsp, /cloudflareinsights/);
+  assert.match(rootCsp, /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\//);
+  assert.match(rootCsp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
   const seccionHeaders = responseHeadersFor('/restauranteros/');
   const seccionCsp = seccionHeaders['content-security-policy'] || '';
-  assert.match(seccionCsp, /script-src 'self' 'unsafe-inline'/);
-  assert.doesNotMatch(seccionCsp, /cloudflareinsights/);
+  assert.match(seccionCsp, /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\//);
+  assert.match(seccionCsp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
 
   const entrarRes = await page.request.get(`${base}/entrar/`, { maxRedirects: 0 });
   assert.equal(entrarRes.status(), 301);
@@ -484,9 +484,10 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   mode.otp = 'missing';
   await page.locator('#email').fill('nadie@example.test');
   await page.getByRole('button', { name: 'Enviar código' }).click();
-  const neutral = await page.locator('.alert').innerText();
+  const neutral = await page.locator('.lock[role="status"]').innerText();
+  assert.match(neutral, /Si tu correo está registrado/);
   assert.match(neutral, /invitación/);
-  assert.doesNotMatch(neutral, /no existe|not found|no está registrado/i);
+  assert.doesNotMatch(neutral, /no existe|not found/i);
 
   mode.otp = 'rate';
   await page.getByRole('button', { name: 'Enviar código' }).click();
@@ -503,8 +504,28 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: join(shotDir, 'portal_inicio_390.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/portal/#/cuotas/reportar`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Reportar pago' }).waitFor();
+  const longComprobanteName = 'comprobante-membresia-restaurante-fonda-del-puente-2026-transferencia-referencia-12345678901234567890.pdf';
+  await page.locator('#comprobante').setInputFiles({
+    name: longComprobanteName,
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 long-name'),
+  });
+  const dropEllipsis = await page.evaluate(() => {
+    const drop = document.querySelector('label.drop');
+    const name = document.querySelector('.comprobante-filename');
+    const parent = drop?.parentElement;
+    if (!drop || !name || !parent) return null;
+    return {
+      dropFits: drop.scrollWidth <= parent.clientWidth,
+      nameEllipsized: name.scrollWidth > name.clientWidth,
+    };
+  });
+  assert.ok(dropEllipsis?.dropFits, 'drop should not overflow its field');
+  assert.ok(dropEllipsis?.nameEllipsized, 'filename should ellipsis at 390px');
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator('#monto').fill('1200');
   await page.locator('#comprobante').setInputFiles({
     name: 'ticket.pdf',

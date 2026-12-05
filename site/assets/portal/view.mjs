@@ -17,6 +17,7 @@ import { fechaCivilChihuahua } from './eventos.mjs';
 import { datePickerField } from './dateInput.mjs';
 import { emptyEventoFormDraft } from './eventoForm.mjs';
 import { revisionQueueIntro } from './revisionCopy.mjs';
+import { SEND_CODE_FAILURE_MESSAGE } from './errors.mjs';
 import { PASSWORD_REQUIREMENTS_HINT } from './validate.mjs';
 import { safeHttpsUrl } from './validate.mjs';
 import {
@@ -31,6 +32,7 @@ import {
   portalRolesList,
   portalTierFromRoles,
   portalTierRoleLocked,
+  directorioFichaHref,
 } from './helpers.mjs';
 import {
   hasStoredPhone,
@@ -105,6 +107,14 @@ export function escapeHtml(value) {
 function alertBox(message) {
   if (!message) return '';
   return `<p class="alert" role="alert">${svg('alert', 'ico-sm')}${escapeHtml(message)}</p>`;
+}
+
+function loginFormErrorMarkup(error) {
+  if (!error) return '';
+  if (error === SEND_CODE_FAILURE_MESSAGE) {
+    return `<p class="lock" role="status">${escapeHtml(error)}</p>`;
+  }
+  return alertBox(error);
 }
 
 function noticeBox(message) {
@@ -296,7 +306,7 @@ function renderLogin(state) {
         <p class="lead">Escribe el correo con el que te invitó la Sección y te enviaremos un código de 6 dígitos.</p>
         <form id="login-form" class="portal-form" novalidate>
           <div class="field"><label for="email">Correo</label><input class="input" id="email" name="email" type="email" autocomplete="username" inputmode="email" required value="${escapeHtml(state.email || '')}"></div>
-          ${alertBox(state.error)}
+          ${loginFormErrorMarkup(state.error)}
           <button class="btn btn-cta btn-lg btn-block" type="submit"${state.busy ? ' disabled' : ''}>Enviar código</button>
           <button type="button" class="btn btn-text btn-block" id="have-code" style="margin-top:6px"${state.busy ? ' disabled' : ''}>Ya tengo un código</button>
         </form>
@@ -487,7 +497,7 @@ function renderPagoForm(state, { inline = false } = {}) {
     <div class="field"><label for="monto">Monto que aparece en tu comprobante</label><div class="input-prefix"><span>$</span><input class="input" id="monto" name="monto" inputmode="decimal" autocomplete="off" required placeholder="1200.00" value="${escapeHtml(state.monto || '')}"></div></div>
     ${metodoField}
     <div class="field"><span class="lbl">Comprobante</span>
-      <label class="drop"><span class="di">${svg('upload', 'ico-sm')}</span><span style="flex:1"><strong style="display:block">Elige un archivo</strong><span class="small muted">JPG, PNG o PDF, hasta 10 MB</span></span>
+      <label class="drop"><span class="di">${svg('upload', 'ico-sm')}</span><span style="flex:1"><strong class="comprobante-filename" style="display:block">Elige un archivo</strong><span class="small muted">JPG, PNG o PDF, hasta 10 MB</span></span>
       <input id="comprobante" name="comprobante" type="file" class="sr-only" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" required></label></div>
     <div class="server-box" role="status">${svg('check', 'ico-sm')}<span class="k">Cuota que confirma el servidor</span><p id="esperado" class="v">${esperadoInner}</p></div>
     ${alertBox(state.pagoError)}
@@ -509,6 +519,7 @@ function renderReportarSheet(state) {
 }
 
 function renderInicio(state) {
+  const loadingExtras = state.inicioExtrasReady === false;
   const socio = socioPrincipal(state);
   const { saludo } = saludoChihuahua();
   const hoy = state.hoy || hoyChihuahua();
@@ -539,23 +550,34 @@ function renderInicio(state) {
       ${estNext ? `<div class="next-year"><span><strong>${year + 1}</strong></span>${estNext.chip ? `<span class="chip ${estNext.chipClass}"><span class="dot"></span>${escapeHtml(estNext.chip)}</span>` : `<span class="muted small">${escapeHtml(estNext.word)}</span>`}</div>` : ''}
     </section>`
     : '';
-  const eventoCard = `<section class="card enter" style="--i:2" aria-labelledby="h-ev">
+  const eventoCard = loadingExtras
+    ? `<section class="card enter" style="--i:2" aria-labelledby="h-ev" aria-busy="true">
+    <div class="card-head"><h2 class="card-title" id="h-ev">${svg('calendario', 'ico-sm')}Próximo evento</h2><a class="card-link" href="#/calendario">Calendario ${svg('arrow', 'ico-xs')}</a></div>
+    <div class="sk" style="height:72px;margin-top:12px"></div>
+  </section>`
+    : `<section class="card enter" style="--i:2" aria-labelledby="h-ev">
     <div class="card-head"><h2 class="card-title" id="h-ev">${svg('calendario', 'ico-sm')}Próximo evento</h2><a class="card-link" href="#/calendario">Calendario ${svg('arrow', 'ico-xs')}</a></div>
     ${ev
     ? `<div class="event-mini">${dateBlock(ev.inicio)}<div><p class="et">${escapeHtml(ev.titulo || 'Evento')}</p>${metaLine('clock', ev.hora || '')}${metaLine('pin', ev.lugar || '')}</div></div>`
     : `<p class="small muted">Sin eventos próximos · La fecha de la junta mensual se anuncia aquí.</p>`}
   </section>`;
-  const avisoCard = `<section class="card enter aviso-mini" style="--i:3" aria-labelledby="h-av">
+  const avisoCard = loadingExtras
+    ? `<section class="card enter aviso-mini" style="--i:3" aria-labelledby="h-av" aria-busy="true">
+    <div class="card-head"><h2 class="card-title" id="h-av">${svg('megaphone', 'ico-sm')}Último aviso</h2><a class="card-link" href="#/informacion">Avisos ${svg('arrow', 'ico-xs')}</a></div>
+    <div class="sk" style="height:56px;margin-top:12px"></div>
+  </section>`
+    : `<section class="card enter aviso-mini" style="--i:3" aria-labelledby="h-av">
     <div class="card-head"><h2 class="card-title" id="h-av">${svg('megaphone', 'ico-sm')}Último aviso</h2><a class="card-link" href="#/informacion">Avisos ${svg('arrow', 'ico-xs')}</a></div>
     ${aviso
     ? `<p class="at">${aviso.nuevo ? '<span class="new-dot" aria-label="Nuevo"></span>' : ''}${escapeHtml(aviso.titulo || aviso.headline || '')}</p><p>${escapeHtml(aviso.cuerpo || aviso.body || '')}</p>`
     : `<p class="small muted">Sin avisos nuevos · Cuando la Sección publique uno, aparece aquí.</p>`}
   </section>`;
-  const fichaCard = showMembresia && socio?.slug
+  const fichaHref = directorioFichaHref(socio);
+  const fichaCard = showMembresia && socio
     ? `<section class="card enter ficha-card" style="--i:4" aria-labelledby="h-fi"><div class="ficha-row">
       ${tileMarkup({ slug: socio.slug, nombre: socio.nombre, size: 'tile--md', version: socio.logoVersion })}
       <div><h2 class="ft" id="h-fi">Tu ficha en el directorio</h2><p class="fs">Así te encuentran los clientes en sercanaco.com y en la Ruleta del sabor.</p></div>
-      <a class="btn btn-ghost" href="/restaurantes/#r-${escapeHtml(socio.slug)}">Ver mi ficha ${svg('ext', 'ico-sm')}</a>
+      ${fichaHref ? `<a class="btn btn-ghost" href="${escapeHtml(fichaHref)}">Ver mi ficha ${svg('ext', 'ico-sm')}</a>` : ''}
     </div></section>`
     : '';
   const noRole = !showSocio(state) && !state.staff
@@ -564,7 +586,9 @@ function renderInicio(state) {
   const noRest = showSocio(state) && !(state.socios || []).length
     ? `<section class="card empty enter"><div class="ei">${svg('store')}</div><h2 class="et">Tu cuenta aún no tiene restaurante</h2><p>La Sección hace ese vínculo al invitarte. Si ya deberías verlo, escríbenos.</p></section>`
     : '';
-  return `<div class="wrap">
+  const busyAttr = loadingExtras ? ' aria-busy="true"' : '';
+  return `<div class="wrap"${busyAttr}>
+    ${loadingExtras ? '<p class="sr-only" role="status">Cargando tu inicio…</p>' : ''}
     <section class="hero enter" aria-label="Bienvenida">${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-tacos-movil.webp')}
       <div class="hero-row">
         ${tileMarkup({ slug: socio?.slug, nombre, size: 'tile--lg', float: true, version: socio?.logoVersion })}
