@@ -661,12 +661,16 @@ function renderCalendario(state) {
   const emptyCopy = verAnteriores
     ? 'No hay eventos anteriores registrados.'
     : 'Sin eventos próximos · La fecha de la junta mensual se anuncia aquí.';
-  const listHtml = list.length
-    ? list.map((ev, i) => renderEventoItem(ev, i + 2, verAnteriores)).join('')
-    : `<section class="card empty" style="padding:28px 20px"><div class="ei">${svg('calendario')}</div><h2 class="et" style="font-size:19px">${escapeHtml(emptyCopy)}</h2></section>`;
+  const calError = state.eventosError || '';
+  const listHtml = calError
+    ? ''
+    : list.length
+      ? list.map((ev, i) => renderEventoItem(ev, i + 2, verAnteriores)).join('')
+      : `<section class="card empty" style="padding:28px 20px"><div class="ei">${svg('calendario')}</div><h2 class="et" style="font-size:19px">${escapeHtml(emptyCopy)}</h2></section>`;
   const evDraft = state.eventoFormDraft || emptyEventoFormDraft();
+  const editingEvento = Boolean(evDraft.id);
   const editor = canEditEventos(state.roles || [])
-    ? `<section class="card enter" style="margin-top:20px"><p class="eyebrow">Mesa directiva</p><h2 class="card-title">Agregar o editar evento</h2>
+    ? `<section class="card enter" style="margin-top:20px"><p class="eyebrow">Mesa directiva</p><h2 class="card-title">${editingEvento ? 'Editar evento' : 'Agregar evento'}</h2>
       <form id="evento-form" class="portal-form" novalidate data-id="${escapeHtml(evDraft.id || '')}">
         <div class="field"><label for="evt-titulo">Título</label><input class="input" id="evt-titulo" name="titulo" required value="${escapeHtml(evDraft.titulo || '')}"></div>
         <div class="field-row">
@@ -680,15 +684,18 @@ function renderCalendario(state) {
         <div class="field"><label for="evt-lugar">Lugar</label><input class="input" id="evt-lugar" name="lugar" value="${escapeHtml(evDraft.lugar || '')}"></div>
         <div class="field"><label for="evt-desc">Descripción</label><textarea class="input" id="evt-desc" name="descripcion" rows="2">${escapeHtml(evDraft.descripcion || '')}</textarea></div>
         <div class="field"><label for="evt-minuta">Minuta (URL, eventos anteriores)</label><input class="input" id="evt-minuta" name="minuta_url" type="url" inputmode="url" value="${escapeHtml(evDraft.minuta_url || '')}"></div>
-        ${state.eventosError ? alertBox(state.eventosError) : ''}
-        <button class="btn btn-primary" type="submit"${state.busy ? ' disabled' : ''}>Guardar evento</button>
+        <div class="btn-row" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px">
+          <button class="btn btn-primary" type="submit"${state.busy ? ' disabled' : ''}>Guardar evento</button>
+          ${editingEvento ? '<button type="button" class="btn btn-ghost" data-cancel-evento-edit>Cancelar edición</button>' : ''}
+          <button type="button" class="btn btn-text" data-new-evento>Nuevo evento</button>
+        </div>
       </form>
       ${(state.eventos || []).map((ev) => `<div class="set-row" style="margin-top:10px"><div><strong>${escapeHtml(ev.titulo)}</strong></div>
         <button type="button" class="btn btn-text" data-edit-evento="${escapeHtml(ev.id)}">Editar</button>
         <button type="button" class="btn btn-text" data-delete-evento="${escapeHtml(ev.id)}">Eliminar</button></div>`).join('')}
       </section>`
     : '';
-  const err = state.calendarioError ? alertBox(state.calendarioError) : '';
+  const err = calError ? alertBox(calError) : '';
   return `<div class="wrap">
     <header class="page-head enter"><div><p class="eyebrow">Juntas y eventos de la Sección</p><h1 class="title" tabindex="-1">Calendario</h1></div>
       <nav class="tabs-seg" aria-label="Filtro"><a class="${verAnteriores ? '' : 'is-on'}" href="#/calendario"${verAnteriores ? '' : ' aria-current="true"'}>Próximos</a><a class="${verAnteriores ? 'is-on' : ''}" href="#/calendario?ver=anteriores"${verAnteriores ? ' aria-current="true"' : ''}>Anteriores</a></nav>

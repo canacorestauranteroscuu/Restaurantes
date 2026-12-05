@@ -21,7 +21,11 @@ import {
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
 import { formatFechaPickerLabel } from '../site/assets/portal/dateInput.mjs';
-import { eventoDraftFromEvento } from '../site/assets/portal/eventoForm.mjs';
+import {
+  eventoDraftFromEvento,
+  eventoFormDraftAfterDelete,
+  shouldClearEventoFormDraftOnLeave,
+} from '../site/assets/portal/eventoForm.mjs';
 import { revisionQueueIntro } from '../site/assets/portal/revisionCopy.mjs';
 import { PASSWORD_REQUIREMENTS_HINT } from '../site/assets/portal/validate.mjs';
 import { applyPortalBodyAttrs, parsePortalBodyOpenTag } from '../site/assets/portal/bodySync.mjs';
@@ -834,7 +838,13 @@ test('calendario: fecha con etiqueta en español y código sin letras', () => {
   });
   assert.match(cuentaTesorero, new RegExp(`<p class="hint">${NON_PRESI_HINT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</p>`));
   const dateInput = readFileSync(join(root, 'site/assets/portal/dateInput.mjs'), 'utf8');
-  assert.match(dateInput, /date-picker-btn/);
+  const dateCss = readFileSync(join(root, 'site/assets/portal/portal-v2.css'), 'utf8');
+  assert.match(dateInput, /date-picker-display/);
+  assert.match(dateInput, /showPicker/);
+  assert.match(dateInput, /try\s*\{/);
+  assert.doesNotMatch(dateInput, /date-picker-btn/);
+  assert.doesNotMatch(dateCss, /\.date-picker-native\{[^}]*pointer-events:\s*none/);
+  assert.match(dateCss, /date-picker-native/);
   const revision = renderPortal({
     screen: 'app',
     route: { section: 'revision', sub: '', sheet: null, query: new URLSearchParams() },
@@ -891,6 +901,79 @@ test('calendario conserva borrador e id tras error al guardar', () => {
   });
   assert.equal(fromEdit.id, 'ev-edit-1');
   assert.equal(fromEdit.minuta_url, 'http://bad');
+});
+
+test('calendario: error de carga visible sin vacío para socios', () => {
+  const msg = 'No pudimos cargar el calendario.';
+  const html = renderPortal({
+    screen: 'app',
+    route: { section: 'calendario', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['socio'],
+    staff: false,
+    eventos: [],
+    eventosError: msg,
+    hoy: '2026-11-19',
+  });
+  assert.match(html, new RegExp(msg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.doesNotMatch(html, /Sin eventos próximos/);
+});
+
+test('eventoFormDraft: limpiar al salir, borrar, cancelar y nuevo', () => {
+  assert.equal(shouldClearEventoFormDraftOnLeave('calendario', 'inicio'), true);
+  assert.equal(shouldClearEventoFormDraftOnLeave('calendario', 'calendario'), false);
+  assert.equal(shouldClearEventoFormDraftOnLeave('inicio', 'calendario'), false);
+  const draft = { id: 'ev-1', titulo: 'A' };
+  assert.equal(eventoFormDraftAfterDelete(draft, 'ev-1'), null);
+  assert.deepEqual(eventoFormDraftAfterDelete(draft, 'ev-2'), draft);
+  const editing = renderPortal({
+    screen: 'app',
+    route: { section: 'calendario', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['presidente'],
+    staff: true,
+    eventoFormDraft: { id: 'ev-1', titulo: 'Junta', fecha: '', hora: '', descripcion: '', fin_fecha: '', fin_hora: '', lugar: '', minuta_url: '' },
+    eventos: [],
+    hoy: '2026-11-19',
+  });
+  assert.match(editing, /data-cancel-evento-edit/);
+  assert.match(editing, /data-new-evento/);
+  assert.match(editing, /data-id="ev-1"/);
+  const fresh = renderPortal({
+    screen: 'app',
+    route: { section: 'calendario', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['presidente'],
+    staff: true,
+    eventoFormDraft: null,
+    eventos: [],
+    hoy: '2026-11-19',
+  });
+  assert.doesNotMatch(fresh, /data-cancel-evento-edit/);
+  const appJs = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(appJs, /shouldClearEventoFormDraftOnLeave/);
+  assert.match(appJs, /eventoFormDraftAfterDelete/);
+  assert.match(appJs, /data-cancel-evento-edit|dataset\.cancelEventoEdit/);
+});
+
+test('revisión: error de comprobante usa toast, no adminError inline', () => {
+  const appJs = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  const block = appJs.slice(appJs.indexOf("btn.dataset.comprobantePath"), appJs.indexOf("btn.dataset.queueId"));
+  assert.match(block, /showToast/);
+  assert.doesNotMatch(block, /adminError/);
+  const lectura = renderPortal({
+    screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['admin'],
+    staff: true,
+    puedeAprobar: false,
+    selId: 'p1',
+    pendientes: [{
+      id: 'p1', socioId: OTHER, socioNombre: 'Cocina', esSocioBase: false,
+      esPropio: false, horas24: false, anio: 2027, fecha: '2026-11-02', reportado: 1200,
+      esperadoServidor: 1200, path: `${OTHER}/x.pdf`, metodo: 'transferencia',
+    }],
+    hoy: '2026-11-19',
+  });
+  assert.doesNotMatch(lectura, /decide-form/);
+  assert.match(lectura, /data-comprobante-path/);
 });
 
 test('revisión: intro según rol y un solo aviso de bloqueo', () => {

@@ -11,6 +11,8 @@ import {
   emptyEventoFormDraft,
   eventoDraftFromFormData,
   eventoDraftFromEvento,
+  eventoFormDraftAfterDelete,
+  shouldClearEventoFormDraftOnLeave,
 } from './eventoForm.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 import { parseHash, normalizeRoute, hashFor } from './routes.mjs';
@@ -74,7 +76,11 @@ const LOAD_ERROR = 'No pudimos cargar tu información. Si ya enviaste un aviso o
 
 function syncRouteFromHash() {
   const parsed = parseHash(location.hash);
-  state.route = normalizeRoute(parsed, state);
+  const nextRoute = normalizeRoute(parsed, state);
+  if (shouldClearEventoFormDraftOnLeave(state.route?.section, nextRoute.section)) {
+    state.eventoFormDraft = null;
+  }
+  state.route = nextRoute;
   if (parsed.sheet === 'reportar' || parsed.section === 'cuenta') {
     sheetReturnHash = state.routeBeforeSheet || '#/inicio';
   }
@@ -739,14 +745,12 @@ root.addEventListener('click', async (event) => {
     try {
       const result = await api.comprobanteFirmado(btn.dataset.comprobantePath);
       if (!result.ok) {
-        state.adminError = result.message;
-        paint();
+        showToast(result.message);
         return;
       }
       window.open(result.url, '_blank', 'noopener');
     } catch {
-      state.adminError = 'No pudimos preparar la descarga. Intenta de nuevo.';
-      paint();
+      showToast('No pudimos preparar la descarga. Intenta de nuevo.');
     } finally {
       if (btn.isConnected) btn.disabled = false;
     }
@@ -822,6 +826,13 @@ root.addEventListener('click', async (event) => {
     }
     const ev = await api.loadEventos();
     if (ev.ok) state.eventos = ev.eventos;
+    state.eventoFormDraft = eventoFormDraftAfterDelete(state.eventoFormDraft, btn.dataset.deleteEvento);
+    paint();
+    return;
+  }
+  if (btn.dataset.cancelEventoEdit != null || btn.dataset.newEvento != null) {
+    state.eventoFormDraft = null;
+    state.eventosError = '';
     paint();
     return;
   }

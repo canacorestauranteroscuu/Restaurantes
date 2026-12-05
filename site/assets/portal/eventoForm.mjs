@@ -55,6 +55,17 @@ export function eventoDraftFromFormData(data, id = '') {
   };
 }
 
+/** Al salir de Calendario, el borrador de edición no debe persistir. */
+export function shouldClearEventoFormDraftOnLeave(prevSection, nextSection) {
+  return prevSection === 'calendario' && nextSection !== 'calendario';
+}
+
+/** Tras eliminar el evento en edición, vaciar el borrador. */
+export function eventoFormDraftAfterDelete(draft, deletedId) {
+  if (!draft?.id || draft.id !== deletedId) return draft ?? null;
+  return null;
+}
+
 export function eventoDraftFromEvento(ev) {
   const start = splitEventoIso(ev.inicio);
   const end = splitEventoIso(ev.fin);

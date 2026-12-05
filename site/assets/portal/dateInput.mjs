@@ -12,28 +12,30 @@ export function datePickerField({ id, name, label, required = false, value = '' 
   const req = required ? ' required' : '';
   return `<div class="field date-picker-field">
   <label for="${escapeHtml(id)}">${escapeHtml(label)}</label>
-  <button type="button" class="input date-picker-btn" data-date-trigger="${escapeHtml(id)}" aria-haspopup="dialog"${req ? ' aria-required="true"' : ''}>${display}</button>
-  <input class="date-picker-native" id="${escapeHtml(id)}" name="${escapeHtml(name)}" type="date"${req} value="${escapeHtml(val)}" tabindex="-1" aria-hidden="true">
+  <div class="date-picker-shell">
+    <span class="input date-picker-display" aria-hidden="true">${display}</span>
+    <input class="date-picker-native" id="${escapeHtml(id)}" name="${escapeHtml(name)}" type="date"${req} value="${escapeHtml(val)}">
+  </div>
 </div>`;
 }
 
 export function bindDatePickers(root) {
   if (!root) return;
   for (const input of root.querySelectorAll('.date-picker-native')) {
-    const btn = root.querySelector(`[data-date-trigger="${input.id}"]`);
-    if (!btn) continue;
+    const shell = input.closest('.date-picker-shell');
+    const display = shell?.querySelector('.date-picker-display');
     const refresh = () => {
-      btn.textContent = formatFechaPickerLabel(input.value);
+      if (display) display.textContent = formatFechaPickerLabel(input.value);
     };
-    btn.addEventListener('click', () => {
-      if (typeof input.showPicker === 'function') {
-        input.showPicker();
-      } else {
-        input.click();
-      }
-    });
     input.addEventListener('change', refresh);
     input.addEventListener('input', refresh);
+    input.addEventListener('click', () => {
+      try {
+        if (typeof input.showPicker === 'function') input.showPicker();
+      } catch {
+        /* iOS y algunos navegadores no soportan showPicker en type=date */
+      }
+    });
     refresh();
   }
 }
