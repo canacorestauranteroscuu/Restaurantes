@@ -10,13 +10,13 @@ export function mapAuthError(error, phase) {
     || text.includes('rate limit')
     || text.includes('too many')
   ) {
-    return 'Demasiados intentos. Espere unos minutos antes de volver a intentarlo.';
+    return 'Demasiados intentos. Espera unos minutos antes de volver a intentarlo.';
   }
   if (phase === 'verify' && (text.includes('otp_expired') || text.includes('expired'))) {
-    return 'El código venció. Solicite uno nuevo.';
+    return 'El código venció. Solicita uno nuevo.';
   }
   if (phase === 'verify' && (text.includes('otp_invalid') || text.includes('invalid') || text.includes('token'))) {
-    return 'El código no coincide. Revise los 6 dígitos e intente de nuevo.';
+    return 'El código no coincide. Revisa los 6 dígitos e intenta de nuevo.';
   }
   if (
     phase === 'send'
@@ -32,27 +32,28 @@ export function mapAuthError(error, phase) {
     return 'No pudimos enviar el código. El acceso es solo por invitación de la Sección.';
   }
   if (phase === 'password' && (text.includes('weak') || text.includes('password'))) {
-    return 'La contraseña no cumple la política del portal. Use al menos 10 caracteres, con mayúscula, minúscula, dígito y símbolo.';
+    return 'La contraseña no cumple la política del portal. Usa al menos 10 caracteres, con mayúscula, minúscula, dígito y símbolo.';
   }
-  if (phase === 'send') return 'No pudimos enviar el código. Intente de nuevo en un momento.';
-  if (phase === 'verify') return 'No pudimos verificar el código. Intente de nuevo.';
-  return 'No pudimos completar la solicitud. Intente de nuevo.';
+  if (phase === 'send') return 'No pudimos enviar el código. Intenta de nuevo en un momento.';
+  if (phase === 'verify') return 'No pudimos verificar el código. Intenta de nuevo.';
+  return 'No pudimos completar la solicitud. Intenta de nuevo.';
 }
 
 const RPC_MAP = [
-  ['no puede aprobar su propia renovacion', 'Usted es socio de esta ficha, así que no puede aprobar este pago. Corresponde al otro firmante.'],
-  ['no puede rechazar su propia renovacion', 'Usted es socio de esta ficha, así que no puede rechazar este pago. Corresponde al otro firmante.'],
+  ['no puede aprobar su propia renovacion', 'Eres socio de esta ficha, así que no puedes aprobar este pago. Corresponde al otro firmante.'],
+  ['no puede rechazar su propia renovacion', 'Eres socio de esta ficha, así que no puedes rechazar este pago. Corresponde al otro firmante.'],
   ['ya hay una renovacion aprobada para ese año', 'Ese socio ya tiene una renovación aprobada para ese año.'],
   ['fecha_pago no puede ser futura', 'La fecha del pago no puede ser posterior a hoy en Chihuahua.'],
   ['la diferencia de monto requiere motivo', 'Ese cambio de monto necesita un motivo.'],
-  ['requiere motivo', 'Escriba el motivo para continuar.'],
+  ['requiere motivo', 'Escribe el motivo para continuar.'],
   ['monto invalido', 'El monto tiene que ser cero o más, con a lo más 2 decimales.'],
-  ['solo tesorero o presidente pueden aprobar', 'Su usuario puede consultar, no aprobar.'],
-  ['solo tesorero o presidente pueden rechazar', 'Su usuario puede consultar, no rechazar.'],
+  ['solo tesorero o presidente pueden aprobar', 'Tu cuenta solo puede consultar, no aprobar.'],
+  ['solo tesorero o presidente pueden rechazar', 'Tu cuenta solo puede consultar, no rechazar.'],
   ['la renovacion no esta pendiente', 'Ese pago ya no está pendiente.'],
   ['renovacion no encontrada', 'No encontramos ese pago.'],
   ['no hay cuota_anual', 'No hay una cuota configurada para ese año.'],
-  ['no autorizado', 'No tiene permiso para consultar esa ficha.'],
+  ['no autorizado', 'No tienes permiso para consultar esa ficha.'],
+  ['solo presidencia puede cambiar roles', 'Solo la presidencia puede cambiar roles del portal.'],
 ];
 
 export function mapRpcError(error) {
@@ -60,7 +61,7 @@ export function mapRpcError(error) {
   for (const [needle, copy] of RPC_MAP) {
     if (text.includes(needle)) return { needsMotivo: needle.includes('motivo'), message: copy };
   }
-  return { needsMotivo: false, message: 'No pudimos registrar la decisión. Intente de nuevo.' };
+  return { needsMotivo: false, message: 'No pudimos registrar la decisión. Intenta de nuevo.' };
 }
 
 export function motivoNecesario({ reportado, esperado, fechaOriginal, fechaNueva, override, esperadoNuevo }) {

@@ -15,9 +15,9 @@ INSERT INTO public.usuario_roles (user_id, rol) VALUES
   ('00000000-0000-4000-8000-0000000000b2', 'presidente'),
   ('00000000-0000-4000-8000-0000000000b3', 'admin_lectura');
 
-INSERT INTO public.socios (id, nombre, es_socio_base) VALUES
-  ('10000000-0000-4000-8000-000000000001', 'Fonda Sintetica A', false),
-  ('10000000-0000-4000-8000-000000000002', 'Fonda Sintetica B', true);
+INSERT INTO public.socios (id, nombre, es_socio_base, slug) VALUES
+  ('10000000-0000-4000-8000-000000000001', 'Fonda Sintetica A', false, 'fonda-sintetica-a'),
+  ('10000000-0000-4000-8000-000000000002', 'Fonda Sintetica B', true, 'fonda-sintetica-b');
 
 INSERT INTO public.cuentas_socio (socio_id, user_id) VALUES
   ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-0000000000a1'),

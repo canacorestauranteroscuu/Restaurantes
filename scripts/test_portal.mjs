@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createPortalApi, safeDownloadUrl, uploadOptions } from '../site/assets/portal/api.mjs';
+import { createPortalApi, normalizeEvento, safeDownloadUrl, uploadOptions } from '../site/assets/portal/api.mjs';
+import { fechaCivilChihuahua, formatoHoraEvento, tipoEventoDesdeHorario } from '../site/assets/portal/eventos.mjs';
 import { mapAuthError, mapRpcError, motivoNecesario } from '../site/assets/portal/errors.mjs';
 import { hoyChihuahua, montoEsperado, tipoMembresia } from '../site/assets/portal/money.mjs';
 import {
@@ -18,7 +19,30 @@ import {
   validatePassword,
 } from '../site/assets/portal/validate.mjs';
 import { parseCodeDeepLink } from '../site/assets/portal/deepLink.mjs';
-import { captureDecideDrafts, escapeHtml, renderPortal } from '../site/assets/portal/view.mjs';
+import { captureDecideDrafts, escapeHtml, renderPortal, textoEsperado } from '../site/assets/portal/view.mjs';
+import {
+  estadoMembresiaAnio,
+  historialRenovacionMeta,
+  shouldShowHistorialFecha,
+} from '../site/assets/portal/membership.mjs';
+import {
+  canAccessRoute,
+  normalizeRoute,
+  parseHash,
+  showSocio,
+} from '../site/assets/portal/routes.mjs';
+import {
+  validateMexicanMobile,
+  hasStoredPhone,
+  waMeUrl,
+} from '../site/assets/portal/phone.mjs';
+import {
+  esMesaDirectiva,
+  canEditEventos,
+  canManageUsuarios,
+  portalTierFromRoles,
+  portalTierRoleLocked,
+} from '../site/assets/portal/helpers.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SOCIO = '11111111-1111-4111-8111-111111111111';
@@ -104,7 +128,7 @@ test('los errores de acceso no dicen si el correo existe', () => {
   assert.match(mapAuthError({ code: 'otp_expired', message: 'Token has expired or is invalid' }, 'verify'), /venció/);
   assert.match(mapAuthError({ message: 'Token is invalid' }, 'verify'), /no coincide/);
   assert.match(mapAuthError({ message: 'weak password' }, 'password'), /10 caracteres/);
-  assert.match(mapAuthError({ message: 'network down' }, 'send'), /Intente de nuevo/);
+  assert.match(mapAuthError({ message: 'network down' }, 'send'), /Intenta de nuevo/);
 });
 
 test('los errores del RPC se traducen y el motivo sale cuando el servidor lo pide', () => {
@@ -127,7 +151,7 @@ test('los errores del RPC se traducen y el motivo sale cuando el servidor lo pid
     assert.match(mapped.message, pattern, message);
     assert.equal(mapped.needsMotivo, needsMotivo, message);
   }
-  assert.match(mapRpcError({ message: 'unexpected' }).message, /Intente de nuevo/);
+  assert.match(mapRpcError({ message: 'unexpected' }).message, /Intenta de nuevo/);
   assert.equal(motivoNecesario({ reportado: 100, esperado: 1200, fechaOriginal: '2026-11-01', fechaNueva: '2026-11-01' }), true);
   assert.equal(motivoNecesario({
     reportado: 1200,
@@ -364,9 +388,10 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
   assert.equal(escapeHtml(`<img src=x onerror=alert(1)>`), '&lt;img src=x onerror=alert(1)&gt;');
   const socio = renderPortal({
     screen: 'app',
+    route: { section: 'cuotas', sub: '', sheet: null },
     userEmail: 'socio@example.test',
     roles: ['socio'],
-    socios: [{ id: SOCIO, nombre: 'Fonda <Puente>', esSocioBase: false }],
+    socios: [{ id: SOCIO, nombre: 'Fonda <Puente>', esSocioBase: false, slug: 'fonda-puente' }],
     membresias: [{ socioId: SOCIO, anio: 2026, estado: 'activa' }],
     renovaciones: [{
       id: '1', socioId: SOCIO, anio: 2027, fecha: '2026-11-01', reportado: 100,
@@ -385,6 +410,7 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
 
   const propio = renderPortal({
     screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null },
     userEmail: 'tesorero@example.test',
     roles: ['tesorero'],
     socios: [{ id: SOCIO, nombre: 'Fonda del Puente', esSocioBase: true }],
@@ -408,6 +434,7 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
 
   const lectura = renderPortal({
     screen: 'app',
+    route: { section: 'revision', sub: '', sheet: null },
     userEmail: 'lectura@example.test',
     roles: ['admin_lectura'],
     socios: [],
@@ -420,17 +447,17 @@ test('las pantallas escapan el texto y respetan quien puede decidir', () => {
       esperadoServidor: 1200, comprobanteUrl: '',
     }],
   });
-  assert.match(lectura, /Puede consultar la cola/);
+  assert.match(lectura, /Puedes consultar la cola/);
   assert.doesNotMatch(lectura, /value="aprobar"/);
   assert.match(renderPortal({ screen: 'login' }), /Enviar código/);
   assert.match(renderPortal({ screen: 'login' }), /Ya tengo un código/);
   assert.match(renderPortal({ screen: 'code', email: 'a@example.test', secondsLeft: 30 }), /Reenviar código/);
   assert.match(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /correo de invitación/);
-  assert.doesNotMatch(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /le enviamos un código/);
-  const fallo = renderPortal({ screen: 'load-error', error: 'No pudimos cargar su información.', busy: false });
+  assert.doesNotMatch(renderPortal({ screen: 'code', email: 'a@example.test', codePrompt: 'invite' }), /te enviamos un código/);
+  const fallo = renderPortal({ screen: 'load-error', error: 'No pudimos cargar tu información.', busy: false });
   assert.match(fallo, /Reintentar/);
-  assert.match(fallo, /No pudimos cargar su información/);
-  assert.doesNotMatch(fallo, /Abriendo su sesión/);
+  assert.match(fallo, /No pudimos cargar tu información/);
+  assert.doesNotMatch(fallo, /Abriendo tu sesión/);
   assert.doesNotMatch(fallo, /disabled/);
 });
 
@@ -544,10 +571,199 @@ test('el deep link paso=codigo abre invitación sin sendCode', () => {
   }
 });
 
+test('membresía activa muestra Pagado sin fecha en 2026', () => {
+  const st = {
+    membresias: [{ socioId: SOCIO, anio: 2026, estado: 'activa' }],
+    renovaciones: [{
+      id: 'r1',
+      socioId: SOCIO,
+      anio: 2026,
+      fecha: '2026-03-01',
+      reportado: 1200,
+      estado: 'aprobada',
+    }],
+  };
+  const est = estadoMembresiaAnio(st, SOCIO, 2026);
+  assert.equal(est.word, 'Pagado');
+  assert.equal(est.sub, 'Membresía activa');
+  assert.equal(est.hidePaymentDatesForYear, true);
+  assert.equal(shouldShowHistorialFecha(st, SOCIO, 2026), false);
+  const hist = historialRenovacionMeta(st.renovaciones[0], st);
+  assert.equal(hist.showFecha, false);
+});
+
+test('normalizeEvento deriva hora y tipo desde ISO en Chihuahua', () => {
+  const junta = normalizeEvento({
+    id: 'e1',
+    title: 'Junta mensual',
+    description: '',
+    starts_at: '2026-12-11T15:00:00.000Z',
+    ends_at: '2026-12-11T16:30:00.000Z',
+    location: 'CANACO',
+    minuta_url: null,
+    created_by: 'u',
+  });
+  assert.equal(tipoEventoDesdeHorario(junta.inicio, junta.fin), 'Junta mensual');
+  assert.match(formatoHoraEvento(junta.inicio, junta.fin), /9:00/);
+  const convivio = normalizeEvento({
+    id: 'e2',
+    title: 'Cena',
+    description: '',
+    starts_at: '2026-12-18T01:30:00.000Z',
+    ends_at: null,
+    location: 'Sede',
+    minuta_url: null,
+    created_by: 'u',
+  });
+  assert.equal(convivio.tipo, 'Convivio');
+});
+
+test('fechaCivilChihuahua alinea el bloque de fecha con la zona horaria', () => {
+  const tarde = fechaCivilChihuahua('2026-12-18T01:30:00.000Z');
+  assert.equal(tarde.y, 2026);
+  assert.equal(tarde.m, 12);
+  assert.equal(tarde.d, 17);
+  assert.match(tarde.abbr, /DIC/i);
+});
+
+test('textoEsperado en caja del servidor solo muestra monto', () => {
+  assert.equal(textoEsperado(null), 'Elige la fecha');
+  assert.match(textoEsperado({ monto: 1200 }), /1,?200/);
+  assert.equal(textoEsperado({ monto: null }), 'Consultando la cuota…');
+});
+
+test('sin membresía muestra Por pagar y vencida usa su etiqueta', () => {
+  assert.equal(estadoMembresiaAnio({ membresias: [], renovaciones: [] }, SOCIO, 2027).word, 'Por pagar');
+  assert.equal(
+    estadoMembresiaAnio({ membresias: [{ socioId: SOCIO, anio: 2026, estado: 'vencida' }], renovaciones: [] }, SOCIO, 2026).word,
+    'Vencida',
+  );
+});
+
+test('rutas y visibilidad por rol', () => {
+  const socioState = { roles: ['socio'], socios: [{ id: SOCIO }], staff: false };
+  assert.equal(canAccessRoute(parseHash('#/revision'), socioState), false);
+  assert.equal(canAccessRoute(parseHash('#/cuotas'), socioState), true);
+  assert.equal(normalizeRoute(parseHash('#/revision'), socioState).section, 'inicio');
+  const staff = { roles: ['tesorero'], socios: [], staff: true };
+  assert.equal(canAccessRoute(parseHash('#/revision'), staff), true);
+  assert.equal(showSocio({ roles: ['admin_lectura'], socios: [] }), false);
+  const mesa = { roles: ['mesa_directiva', 'socio'], socios: [], staff: true };
+  assert.equal(esMesaDirectiva(mesa.roles), true);
+  assert.equal(canEditEventos(mesa.roles), true);
+  assert.equal(canManageUsuarios(mesa.roles), true);
+  assert.equal(esMesaDirectiva(['socio']), false);
+  assert.equal(portalTierFromRoles(['socio']), 'socio');
+  assert.equal(portalTierFromRoles(['mesa_directiva', 'socio']), 'mesa_directiva');
+  assert.equal(portalTierRoleLocked(['presidente']), true);
+});
+
+test('teléfono WhatsApp: validación y almacenamiento E.164', () => {
+  const ok = validateMexicanMobile('614 123 4567');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.e164, '+526141234567');
+  assert.equal(validateMexicanMobile('526141234567').e164, '+526141234567');
+  assert.equal(validateMexicanMobile('123').ok, false);
+  assert.equal(validateMexicanMobile('').ok, false);
+  assert.equal(hasStoredPhone({ telefono: '+526141234567' }), true);
+  assert.equal(hasStoredPhone({ telefono: '6141234567' }), false);
+  assert.equal(waMeUrl('+526141234567'), 'https://wa.me/526141234567');
+});
+
+test('falta teléfono muestra aviso obligatorio al entrar', () => {
+  const html = renderPortal({
+    screen: 'app',
+    phoneGate: true,
+    phoneGateError: '',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda', esSocioBase: false }],
+    membresias: [],
+    renovaciones: [],
+    hoy: '2026-11-19',
+    staff: false,
+    pendientes: [],
+    perfil: { nombre: '', telefono: '' },
+    eventos: [],
+    informacion: {},
+  });
+  assert.match(html, /phone-required-form/);
+  assert.match(html, /Teléfono \(WhatsApp\)/);
+  assert.match(html, /grupo de WhatsApp de la Sección/);
+  assert.doesNotMatch(html, /data-sheet-close/);
+  const saved = renderPortal({
+    screen: 'app',
+    phoneGate: false,
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda', esSocioBase: false }],
+    perfil: { telefono: '+526141234567' },
+    hoy: '2026-11-19',
+    staff: false,
+    eventos: [],
+    informacion: {},
+  });
+  assert.doesNotMatch(saved, /phone-required-form/);
+});
+
+test('shell v2 pinta menú y oculta cuotas sin ficha', () => {
+  const html = renderPortal({
+    screen: 'app',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'socio@example.test',
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda', esSocioBase: false }],
+    membresias: [{ socioId: SOCIO, anio: 2026, estado: 'activa' }],
+    renovaciones: [],
+    hoy: '2026-11-19',
+    staff: false,
+    pendientes: [],
+    eventos: [],
+    informacion: { avisos: { destacado: null, anteriores: [] }, requisitos: [], proveedores: [], documentos: [], whatsapp: null },
+  });
+  assert.match(html, /aria-label="Menú del portal"/);
+  assert.match(html, /#\/cuotas/);
+  assert.match(html, /Pagado/);
+  const consulta = renderPortal({
+    screen: 'app',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    userEmail: 'c@example.test',
+    roles: ['admin_lectura'],
+    socios: [],
+    staff: true,
+    pendientes: [],
+    hoy: '2026-11-19',
+    eventos: [],
+    informacion: {},
+  });
+  assert.doesNotMatch(consulta, /href="#\/cuotas"/);
+});
+
 test('el repo no guarda la service role ni abre otros origenes', () => {
   const headers = readFileSync(join(root, 'site/_headers'), 'utf8');
   assert.match(headers, /connect-src 'self' https:\/\/lynbusuqmexsehpvaqev\.supabase\.co wss:\/\/lynbusuqmexsehpvaqev\.supabase\.co/);
   assert.doesNotMatch(headers, /\*\.supabase\.co/);
+  function headerBlock(pathKey) {
+    const lines = headers.split('\n');
+    let capture = false;
+    const out = [];
+    for (const line of lines) {
+      if (line.trim() === pathKey) {
+        capture = true;
+        continue;
+      }
+      if (capture && /^\S/.test(line)) break;
+      if (capture) out.push(line);
+    }
+    return out.join('\n');
+  }
+  const siteBlock = headerBlock('/*');
+  const portalBlock = headerBlock('/portal/*');
+  assert.match(siteBlock, /script-src 'self' 'unsafe-inline'/);
+  assert.match(portalBlock, /script-src 'self';/);
+  assert.doesNotMatch(portalBlock, /script-src 'self' 'unsafe-inline'/);
   const layout = readFileSync(join(root, 'site/assets/layout.js'), 'utf8');
   assert.match(layout, /href: '\/portal\/', label: 'Socios'/);
   const vendor = readFileSync(join(root, 'site/assets/vendor/supabase.js'));

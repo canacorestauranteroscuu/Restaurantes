@@ -12,7 +12,7 @@ const MIME_EXT = {
 export function validateEmail(raw) {
   const email = String(raw || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-    return { ok: false, error: 'Escriba un correo válido.' };
+    return { ok: false, error: 'Escribe un correo válido.' };
   }
   return { ok: true, email };
 }
@@ -27,11 +27,11 @@ export function validateCode(raw) {
 
 export function parseMonto(raw) {
   let s = String(raw ?? '').trim().replace(/\s/g, '');
-  if (!s) return { ok: false, error: 'Escriba el monto que pagó.' };
+  if (!s) return { ok: false, error: 'Escribe el monto que pagaste.' };
   if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s)) s = s.replace(/,/g, '');
   else if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(s)) {
-    return { ok: false, error: 'Escriba un monto con a lo más 2 decimales.' };
+    return { ok: false, error: 'Escribe un monto con a lo más 2 decimales.' };
   }
   const value = Number(s);
   if (!Number.isFinite(value) || value < 0) {
@@ -42,7 +42,7 @@ export function parseMonto(raw) {
 
 export function validateFechaPago(fecha, hoy = hoyChihuahua()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) {
-    return { ok: false, error: 'Elija la fecha del pago.' };
+    return { ok: false, error: 'Elige la fecha del pago.' };
   }
   if (fecha < '2026-01-01' || fecha > '2036-12-31') {
     return { ok: false, error: 'La fecha tiene que estar entre 2026 y 2036.' };
@@ -69,7 +69,7 @@ export function extensionOf(name) {
 }
 
 export function validateComprobante(file) {
-  if (!file) return { ok: false, error: 'Adjunte el comprobante (JPG, PNG o PDF, hasta 10 MB).' };
+  if (!file) return { ok: false, error: 'Adjunta el comprobante (JPG, PNG o PDF, hasta 10 MB).' };
   const size = Number(file.size);
   if (!Number.isFinite(size) || size <= 0) {
     return { ok: false, error: 'El archivo está vacío.' };
@@ -84,6 +84,21 @@ export function validateComprobante(file) {
     return { ok: false, error: 'Solo aceptamos JPG, PNG o PDF.' };
   }
   return { ok: true, ext: ext === 'jpeg' ? 'jpg' : ext, contentType };
+}
+
+export function validateMinutaUrl(raw) {
+  if (raw == null || String(raw).trim() === '') return { ok: true, value: null };
+  const value = String(raw).trim();
+  if (!/^https:\/\//i.test(value)) {
+    return { ok: false, error: 'La minuta debe ser una URL que empiece con https://.' };
+  }
+  return { ok: true, value };
+}
+
+export function safeHttpsUrl(raw) {
+  const checked = validateMinutaUrl(raw);
+  if (!checked.ok || !checked.value) return '';
+  return checked.value;
 }
 
 export function validatePassword(raw) {

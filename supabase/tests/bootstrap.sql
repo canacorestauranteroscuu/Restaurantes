@@ -14,12 +14,16 @@ BEGIN
   END IF;
 END $$;
 
+CREATE SCHEMA IF NOT EXISTS extensions;
+
 CREATE SCHEMA IF NOT EXISTS auth;
 
 CREATE TABLE IF NOT EXISTS auth.users (
   id uuid PRIMARY KEY,
   email text
 );
+
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS last_sign_in_at timestamptz;
 
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid

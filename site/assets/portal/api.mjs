@@ -1,6 +1,10 @@
 import { mapAuthError, mapRpcError } from './errors.mjs';
+import { normalizeEvento } from './eventos.mjs';
+
+export { normalizeEvento };
+import { validateMexicanMobile } from './phone.mjs';
 import { llevaMasDe24h } from './money.mjs';
-import { comprobantePath, validateAnio, validateCode, validateComprobante, validateEmail, validateFechaPago, validatePassword, parseMonto } from './validate.mjs';
+import { comprobantePath, validateAnio, validateCode, validateComprobante, validateEmail, validateFechaPago, validateMinutaUrl, validatePassword, parseMonto } from './validate.mjs';
 
 export const SIGNED_URL_SECONDS = 120;
 
@@ -74,7 +78,7 @@ export function createPortalApi(client, deps = {}) {
       if (!password.ok) return fail(password.error);
       const { error } = await client.auth.updateUser({ password: password.password });
       if (error) return fail(mapAuthError(error, 'password'));
-      return { ok: true, message: 'Listo. La próxima vez también puede entrar con esa contraseña, si la Sección lo tiene habilitado.' };
+      return { ok: true, message: 'Listo. La próxima vez también puedes entrar con esa contraseña, si la Sección lo tiene habilitado.' };
     },
 
     async previewMonto(socioId, fecha, anio) {
@@ -96,7 +100,7 @@ export function createPortalApi(client, deps = {}) {
       if (!monto.ok) return fail(monto.error);
       const file = validateComprobante(input.file);
       if (!file.ok) return fail(file.error);
-      if (!input.socioId) return fail('Elija la ficha del restaurante.');
+      if (!input.socioId) return fail('Elige la ficha del restaurante.');
 
       const id = randomUUID();
       const fileId = randomUUID();
@@ -124,7 +128,7 @@ export function createPortalApi(client, deps = {}) {
       );
       if (uploaded.error) {
         return fail(
-          'El aviso quedó registrado, pero el archivo no se guardó. Envíe otro aviso con el comprobante: no podemos reemplazar el archivo.',
+          'El aviso quedó registrado, pero el archivo no se guardó. Envía otro aviso con el comprobante: no podemos reemplazar el archivo.',
           { code: 'upload' }
         );
       }
@@ -147,7 +151,7 @@ export function createPortalApi(client, deps = {}) {
 
     async rechazar(input) {
       const motivo = String(input.motivo || '').trim();
-      if (!motivo) return fail('Escriba el motivo del rechazo.', { needsMotivo: true });
+      if (!motivo) return fail('Escribe el motivo del rechazo.', { needsMotivo: true });
       const { error } = await client.rpc('rechazar_renovacion', {
         p_renovacion_id: input.id,
         p_motivo: motivo,
@@ -163,12 +167,12 @@ export function createPortalApi(client, deps = {}) {
       if (!path) return fail('No hay archivo de comprobante.');
       try {
         const signed = await client.storage.from('comprobantes').createSignedUrl(path, SIGNED_URL_SECONDS, { download: true });
-        if (signed.error || !signed.data?.signedUrl) return fail('No pudimos preparar la descarga. Intente de nuevo.');
+        if (signed.error || !signed.data?.signedUrl) return fail('No pudimos preparar la descarga. Intenta de nuevo.');
         const url = safeDownloadUrl(signed.data.signedUrl, allowedOrigin);
-        if (!url) return fail('No pudimos preparar la descarga. Intente de nuevo.');
+        if (!url) return fail('No pudimos preparar la descarga. Intenta de nuevo.');
         return { ok: true, url };
       } catch {
-        return fail('No pudimos preparar la descarga. Intente de nuevo.');
+        return fail('No pudimos preparar la descarga. Intenta de nuevo.');
       }
     },
 
@@ -176,8 +180,125 @@ export function createPortalApi(client, deps = {}) {
       try {
         return await loadHomeInner();
       } catch {
-        return { ok: false, message: 'No pudimos cargar su información.' };
+        return { ok: false, message: 'No pudimos cargar tu información.' };
       }
+    },
+
+    async loadEventos() {
+      try {
+        const data = await rows(
+          client.from('eventos').select('id, title, description, starts_at, ends_at, location, minuta_url, created_by').order('starts_at', { ascending: true })
+        );
+        return { ok: true, eventos: data.map(normalizeEvento) };
+      } catch {
+        return { ok: false, message: 'No pudimos cargar el calendario.' };
+      }
+    },
+
+    async saveEvento(input) {
+      const payload = {
+        title: String(input.titulo || '').trim(),
+        description: input.descripcion ? String(input.descripcion).trim() : null,
+        starts_at: input.inicio,
+        ends_at: input.fin || null,
+        location: input.lugar ? String(input.lugar).trim() : null,
+      };
+      const minuta = validateMinutaUrl(input.minutaUrl);
+      if (!minuta.ok) return fail(minuta.error);
+      payload.minuta_url = minuta.value;
+      if (!payload.title || !payload.starts_at) return fail('Escribe el título y la fecha del evento.');
+      if (input.id) {
+        const { error } = await client.from('eventos').update(payload).eq('id', input.id);
+        if (error) return fail(mapRpcError(error).message);
+        return { ok: true };
+      }
+      const { data: userRes } = await client.auth.getUser();
+      const uid = userRes?.user?.id;
+      const { error } = await client.from('eventos').insert({ ...payload, created_by: uid });
+      if (error) return fail(mapRpcError(error).message);
+      return { ok: true };
+    },
+
+    async deleteEvento(id) {
+      if (!id) return fail('No encontramos el evento.');
+      const { error } = await client.from('eventos').delete().eq('id', id);
+      if (error) return fail(mapRpcError(error).message);
+      return { ok: true };
+    },
+
+    async loadInformacion() {
+      try {
+        const res = await fetch('/assets/portal/informacion.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error('no json');
+        const data = await res.json();
+        return { ok: true, informacion: data };
+      } catch {
+        return {
+          ok: true,
+          informacion: {
+            avisos: { destacado: null, anteriores: [] },
+            requisitos: [],
+            proveedores: [],
+            documentos: [],
+            whatsapp: null,
+          },
+        };
+      }
+    },
+
+    async loadPerfil() {
+      try {
+        const { data: userRes } = await client.auth.getUser();
+        const uid = userRes?.user?.id;
+        if (!uid) return { ok: false };
+        const { data, error } = await client
+          .from('socio_contactos')
+          .select('nombre, telefono')
+          .eq('auth_user_id', uid)
+          .maybeSingle();
+        if (error) throw error;
+        return { ok: true, perfil: data || { nombre: '', telefono: '' } };
+      } catch {
+        return { ok: true, perfil: { nombre: '', telefono: '' } };
+      }
+    },
+
+    async savePerfil(input) {
+      const { data: userRes } = await client.auth.getUser();
+      const uid = userRes?.user?.id;
+      if (!uid) return fail('Sesión no válida.');
+      const nombre = input.nombre != null ? String(input.nombre).trim() : null;
+      let telefono = null;
+      if (input.telefono != null && String(input.telefono).trim() !== '') {
+        const checked = validateMexicanMobile(input.telefono);
+        if (!checked.ok) return fail(checked.error);
+        telefono = checked.e164;
+      }
+      const { error } = await client.rpc('actualizar_mi_socio_contacto', {
+        p_nombre: nombre || null,
+        p_telefono: telefono,
+      });
+      if (error) return fail(mapRpcError(error).message);
+      return { ok: true };
+    },
+
+    async listarUsuariosSocio(socioId) {
+      const { data, error } = await client.rpc('listar_usuarios_restaurante', { p_socio_id: socioId });
+      if (error) return fail(mapRpcError(error).message);
+      return { ok: true, usuarios: data || [] };
+    },
+
+    async listarRestaurantesUsuarios() {
+      const { data, error } = await client.rpc('listar_restaurantes_con_usuarios');
+      if (error) return fail(mapRpcError(error).message);
+      return { ok: true, restaurantes: data || [] };
+    },
+
+    async portalUsuarioAction(body) {
+      const { data, error } = await client.functions.invoke('portal-usuarios', { body });
+      if (error) return fail(error.message || 'No pudimos completar la acción.');
+      if (data?.error) return fail(data.error);
+      return { ok: true, data };
     },
   };
 
@@ -188,12 +309,13 @@ export function createPortalApi(client, deps = {}) {
       const roleRows = await rows(client.from('usuario_roles').select('rol').eq('user_id', user.id));
       const roles = roleRows.map((r) => r.rol);
       const cuentas = await rows(
-        client.from('cuentas_socio').select('socio_id, socios(id, nombre, es_socio_base)').eq('user_id', user.id)
+        client.from('cuentas_socio').select('socio_id, socios(id, nombre, es_socio_base, slug)').eq('user_id', user.id)
       );
       const socios = cuentas.map((c) => ({
         id: c.socios?.id || c.socio_id,
-        nombre: c.socios?.nombre || 'Su ficha',
+        nombre: c.socios?.nombre || 'Tu ficha',
         esSocioBase: Boolean(c.socios?.es_socio_base),
+        slug: c.socios?.slug || '',
       }));
       const ownIds = socios.map((s) => s.id);
       const membresias = ownIds.length
@@ -205,8 +327,9 @@ export function createPortalApi(client, deps = {}) {
         )).map(normalizeRenovacion)
         : [];
       const cuotas = await rows(client.from('cuota_anual').select('anio, monto').order('anio'));
-      const staff = roles.some((r) => r === 'tesorero' || r === 'presidente' || r === 'admin_lectura');
-      const puedeAprobar = roles.includes('tesorero') || roles.includes('presidente');
+      const mesaDirectiva = roles.some((r) => r === 'tesorero' || r === 'presidente' || r === 'mesa_directiva');
+      const staff = mesaDirectiva || roles.includes('admin_lectura');
+      const puedeAprobar = roles.some((r) => r === 'tesorero' || r === 'presidente');
       let pendientes = [];
       if (staff) {
         const raw = await rows(
@@ -231,6 +354,7 @@ export function createPortalApi(client, deps = {}) {
       return {
         ok: true,
         email: user.email || '',
+        userId: user.id,
         roles,
         socios,
         membresias: membresias.map((m) => ({ socioId: m.socio_id, anio: Number(m.anio), estado: m.estado })),

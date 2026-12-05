@@ -19,6 +19,44 @@ const siteRoot = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const shotDir = process.env.PORTAL_SHOT_DIR || '/tmp/portal-shots';
 mkdirSync(shotDir, { recursive: true });
 
+const headerRules = (() => {
+  const rules = [];
+  let current = null;
+  for (const line of readFileSync(join(siteRoot, '_headers'), 'utf8').split('\n')) {
+    const t = line.trimEnd();
+    if (!t.trim()) continue;
+    if (/^\S/.test(t) && !t.startsWith(' ')) {
+      current = { pattern: t.trim(), headers: {} };
+      rules.push(current);
+      continue;
+    }
+    const idx = t.indexOf(':');
+    if (current && idx > 0) {
+      current.headers[t.slice(0, idx).trim().toLowerCase()] = t.slice(idx + 1).trim();
+    }
+  }
+  return rules;
+})();
+
+function pathMatchesHeader(urlPath, pattern) {
+  if (pattern === '/*') return true;
+  if (pattern.endsWith('/*')) {
+    const prefix = pattern.slice(0, -1);
+    return urlPath === prefix || urlPath.startsWith(prefix);
+  }
+  return urlPath === pattern;
+}
+
+function responseHeadersFor(urlPath) {
+  const merged = {};
+  for (const rule of headerRules) {
+    if (pathMatchesHeader(urlPath, rule.pattern)) {
+      Object.assign(merged, rule.headers);
+    }
+  }
+  return merged;
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -65,7 +103,11 @@ const server = createServer((req, res) => {
   try {
     const body = readFileSync(file);
     if (!statSync(file).isFile()) throw new Error('dir');
-    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    const extra = responseHeadersFor(url.pathname.endsWith('/') ? url.pathname : `${url.pathname}`);
+    res.writeHead(200, {
+      'content-type': MIME[extname(file)] || 'application/octet-stream',
+      ...extra,
+    });
     res.end(body);
   } catch {
     res.writeHead(404);
@@ -124,7 +166,11 @@ async function installApi(page) {
     if (path.endsWith('/verify')) {
       return json(route, { error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
     }
-    if (path.endsWith('/user')) return json(route, userOf(mode.email || 'socio@example.test'));
+    if (path.endsWith('/user')) {
+      const user = userOf(mode.email || 'socio@example.test');
+      if (req.method() === 'GET') return json(route, user);
+      return json(route, { user });
+    }
     if (path.endsWith('/logout')) return route.fulfill({ status: 204, body: '' });
     if (path.includes('/token')) {
       return json(route, {
@@ -152,8 +198,30 @@ async function installApi(page) {
       if (mode.role === 'lectura') return json(route, []);
       return json(route, [{
         socio_id: SOCIO,
-        socios: { id: SOCIO, nombre: 'Fonda del Puente', es_socio_base: false },
+        socios: { id: SOCIO, nombre: 'Fonda del Puente', es_socio_base: false, slug: 'fonda-del-puente' },
       }]);
+    }
+    if (path.includes('/rest/v1/eventos')) {
+      return json(route, []);
+    }
+    if (path.includes('/rest/v1/socio_contactos')) {
+      if (req.method() === 'GET') {
+        const row = { nombre: 'Socio prueba', telefono: '+526141234567' };
+        const accept = req.headers().accept || '';
+        if (accept.includes('application/vnd.pgrst.object+json')) {
+          return json(route, row);
+        }
+        return json(route, [row]);
+      }
+      if (req.method() === 'PATCH' || req.method() === 'POST') {
+        return json(route, {});
+      }
+    }
+    if (path.includes('/rpc/listar_usuarios_restaurante')) {
+      return json(route, [{ user_id: USER, email: mode.email || 'socio@example.test', nombre: '', telefono: '+526141234567' }]);
+    }
+    if (path.includes('/rpc/listar_restaurantes_con_usuarios')) {
+      return json(route, []);
     }
     if (path.includes('/rest/v1/membresias')) {
       return json(route, [{ socio_id: SOCIO, anio: 2026, estado: 'activa' }]);
@@ -272,22 +340,35 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   page.on('pageerror', (err) => seen.push(`PAGE ${err.message}`));
   await installApi(page);
 
+  const portalHeaders = responseHeadersFor('/portal/');
+  const cspPortal = portalHeaders['content-security-policy'] || '';
+  assert.match(cspPortal, /script-src 'self'/);
+  assert.doesNotMatch(cspPortal, /script-src[^;]*unsafe-inline/);
+  const rootHeaders = responseHeadersFor('/');
+  assert.match(rootHeaders['content-security-policy'] || '', /script-src 'self' 'unsafe-inline'/);
+
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
+  await page.locator('header.site-header').waitFor();
+  await page.locator('footer.site-footer').waitFor();
   await page.getByRole('link', { name: 'Socios' }).first().waitFor();
   assert.equal(await page.locator('#spinBtn').count(), 1);
+
+  await page.goto(`${base}/restauranteros/`, { waitUntil: 'domcontentloaded' });
+  await page.locator('header.site-header').waitFor();
+  await page.locator('footer.site-footer').waitFor();
 
   await page.goto(
     `${base}/portal/?paso=codigo&email=${encodeURIComponent('invitado@example.test')}`,
     { waitUntil: 'domcontentloaded' },
   );
-  await page.getByRole('heading', { name: 'Ingrese su código' }).waitFor();
+  await page.getByRole('heading', { name: 'Ingresa tu código' }).waitFor();
   await page.getByText(/correo de invitación/).waitFor();
   await page.getByText('invitado@example.test').waitFor();
   assert.equal(new URL(page.url()).search, '');
   assert.equal(await page.locator('#code').inputValue(), '');
 
   await page.goto(`${base}/portal/?paso=codigo&email=correo-invalido`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   assert.equal(new URL(page.url()).search, '');
 
   mode.role = 'socio';
@@ -297,32 +378,32 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
     { waitUntil: 'domcontentloaded' },
   );
   assert.equal(new URL(page.url()).search, '');
-  await page.getByRole('heading', { name: 'Su membresía' }).waitFor();
-  assert.equal(await page.getByRole('heading', { name: 'Ingrese su código' }).count(), 0);
+  await page.locator('aside[aria-label="Menú del portal"]').waitFor();
+  await page.getByText('Pagado').first().waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Ingresa tu código' }).count(), 0);
+  await page.locator('a[href="#/cuenta"]').first().click();
+  await page.getByRole('heading', { name: 'Tu cuenta' }).waitFor();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
-  await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   mode.role = 'login';
 
   await page.goto(`${base}/portal/`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
-  await page.screenshot({ path: join(shotDir, 'portal_login_desktop.png'), fullPage: true });
-
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: join(shotDir, 'portal_login_1440.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Abrir menú' }).click();
-  await page.getByRole('link', { name: 'Socios' }).last().waitFor();
-  await page.screenshot({ path: join(shotDir, 'portal_login_mobile.png'), fullPage: true });
+  await page.screenshot({ path: join(shotDir, 'portal_login_390.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.reload({ waitUntil: 'domcontentloaded' });
 
   await page.locator('#email').fill('invitado@example.test');
   await page.getByRole('button', { name: 'Ya tengo un código' }).click();
-  await page.getByRole('heading', { name: 'Ingrese su código' }).waitFor();
+  await page.getByRole('heading', { name: 'Ingresa tu código' }).waitFor();
   await page.getByText(/correo de invitación/).waitFor();
   assert.equal(await page.locator('#resend').isDisabled(), false);
   await page.getByRole('button', { name: 'Usar otro correo' }).click();
   await page.locator('#email').fill('invitado@example.test');
   await page.getByRole('button', { name: 'Enviar código' }).click();
-  await page.getByRole('heading', { name: 'Revise su correo' }).waitFor();
+  await page.getByRole('heading', { name: 'Revisa tu correo' }).waitFor();
   assert.equal(await page.locator('#resend').isDisabled(), true);
   await page.locator('#code').fill('000000');
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -333,7 +414,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   mode.otp = 'missing';
   await page.locator('#email').fill('nadie@example.test');
   await page.getByRole('button', { name: 'Enviar código' }).click();
-  const neutral = await page.locator('.portal-alert').innerText();
+  const neutral = await page.locator('.alert').innerText();
   assert.match(neutral, /invitación/);
   assert.doesNotMatch(neutral, /no existe|not found|no está registrado/i);
 
@@ -344,9 +425,16 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   mode.otp = 'ok';
   mode.role = 'socio';
   await setSession(page, 'socio@example.test');
-  await page.getByRole('heading', { name: 'Su membresía' }).waitFor();
+  await page.locator('aside[aria-label="Menú del portal"]').waitFor();
   await page.getByText('Fonda del Puente').first().waitFor();
-  await page.getByText('Al día').waitFor();
+  await page.getByText('Pagado').first().waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: join(shotDir, 'portal_inicio_1440.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: join(shotDir, 'portal_inicio_390.png'), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${base}/portal/#/cuotas/reportar`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Reportar pago' }).waitFor();
   await page.locator('#monto').fill('1200');
   await page.locator('#comprobante').setInputFiles({
     name: 'ticket.pdf',
@@ -354,22 +442,24 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
     buffer: Buffer.from('%PDF-1.4 ticket'),
   });
   await page.getByRole('button', { name: 'Enviar aviso de pago' }).click();
-  await page.getByText('Recibimos su aviso').waitFor();
+  await page.getByText('Recibimos tu aviso').waitFor();
   assert.deepEqual(uploads, ['false']);
   await page.screenshot({ path: join(shotDir, 'portal_socio_reportar.png'), fullPage: true });
 
+  await page.locator('a[href="#/cuenta"]').first().click();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
-  await page.getByRole('heading', { name: 'Portal de socios' }).waitFor();
+  await page.getByRole('heading', { name: 'Entra a tu portal' }).waitFor();
   const stored = await page.evaluate(() => localStorage.getItem('sb-lynbusuqmexsehpvaqev-auth-token'));
   assert.equal(stored, null);
 
   mode.role = 'tesorero';
   await setSession(page, 'tesoreria@example.test');
-  await page.getByRole('heading', { name: 'Pagos por revisar' }).waitFor();
+  await page.goto(`${base}/portal/#/revision`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Tesorería' }).waitFor();
   await page.getByText('otro firmante').waitFor();
-  const cocinaPendiente = page.locator('article.portal-ficha').filter({ hasText: 'Cocina Norte' });
-  await cocinaPendiente.getByText('Lleva más de 24 horas').waitFor();
-  await cocinaPendiente.waitFor();
+  await page.getByText('Cocina Norte').first().waitFor();
+  await page.getByText('+24 h').first().waitFor();
+  await page.locator('button.q-item').filter({ hasText: 'Cocina Norte' }).click();
   assert.equal(await page.locator('button[value="aprobar"]').count(), 1);
   assert.equal(seen.filter((line) => line.includes('/object/sign/')).length, 0);
   await page.screenshot({ path: join(shotDir, 'portal_admin_cola.png'), fullPage: true });
@@ -377,6 +467,7 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   await page.getByRole('button', { name: 'Descargar comprobante' }).first().click();
   await signed;
   const decide = page.locator('form.decide-form');
+  await decide.locator('details.disclosure summary').click();
   await decide.locator('input[name="fecha"]').fill('2026-10-20');
   await decide.locator('input[name="override"]').fill('900');
   await page.locator('button[value="aprobar"]').click();
@@ -393,23 +484,29 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
 
   mode.role = 'lectura';
   await setSession(page, 'consulta@example.test');
-  await page.getByText('puede consultar').waitFor();
+  await page.goto(`${base}/portal/#/revision`, { waitUntil: 'domcontentloaded' });
+  await page.getByText('Puedes consultar la cola.').waitFor();
   assert.equal(await page.locator('button[value="aprobar"]').count(), 0);
   await page.screenshot({ path: join(shotDir, 'portal_admin_lectura.png'), fullPage: true });
+  await page.locator('a[href="#/cuenta"]').first().click();
+  await page.getByRole('heading', { name: 'Tu cuenta' }).waitFor();
+  await page.locator('[data-toggle-password]').click();
   await page.locator('#password').fill('corta');
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
   await page.getByText('al menos 10 caracteres').waitFor();
   await page.locator('#password').fill('Abcdefghij1!');
   await page.getByRole('button', { name: 'Guardar contraseña' }).click();
-  await page.getByText('La próxima vez también puede entrar').waitFor();
+  await page.getByText(/próxima vez también puedes entrar/).waitFor();
 
   mode.failHome = 1;
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Reintentar' }).waitFor();
-  assert.equal(await page.getByText('Abriendo su sesión').count(), 0);
+  assert.equal(await page.getByText('Abriendo tu sesión').count(), 0);
   assert.equal(await page.locator('#retry-home').isDisabled(), false);
   await page.getByRole('button', { name: 'Reintentar' }).click();
-  await page.getByText('puede consultar').waitFor();
+  await page.locator('aside[aria-label="Menú del portal"]').waitFor({ timeout: 15000 });
+  await page.goto(`${base}/portal/#/revision`, { waitUntil: 'domcontentloaded' });
+  await page.getByText('Puedes consultar la cola.').waitFor();
 
   await context.close();
 });

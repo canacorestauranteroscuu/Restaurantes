@@ -40,3 +40,6 @@ content_path = "./templates/invite.html"
 
 [auth.sms]
 enable_signup = false
+
+[functions.portal-usuarios]
+verify_jwt = false
