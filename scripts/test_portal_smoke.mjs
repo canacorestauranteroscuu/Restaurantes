@@ -369,13 +369,26 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
 
   const portalHeaders = responseHeadersFor('/portal/');
   const cspPortal = portalHeaders['content-security-policy'] || '';
-  assert.match(cspPortal, /script-src 'self'/);
-  assert.doesNotMatch(cspPortal, /script-src[^;]*unsafe-inline/);
+  assert.equal(Object.keys(portalHeaders).filter((k) => k === 'content-security-policy').length, 1);
   assert.equal((cspPortal.match(/script-src/g) || []).length, 1);
+  assert.match(
+    cspPortal,
+    /script-src 'self' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/,
+  );
+  assert.doesNotMatch(cspPortal, /script-src[^;]*unsafe-inline/);
+  assert.doesNotMatch(
+    cspPortal,
+    /script-src[^;]*https:\/\/static\.cloudflareinsights\.com(?:[';\s]|$)/,
+  );
+  assert.match(cspPortal, /connect-src[^;]*https:\/\/cloudflareinsights\.com(?:\s|;|$)/);
   const rootHeaders = responseHeadersFor('/');
-  assert.match(rootHeaders['content-security-policy'] || '', /script-src 'self' 'unsafe-inline'/);
+  const rootCsp = rootHeaders['content-security-policy'] || '';
+  assert.match(rootCsp, /script-src 'self' 'unsafe-inline'/);
+  assert.doesNotMatch(rootCsp, /cloudflareinsights/);
   const seccionHeaders = responseHeadersFor('/restauranteros/');
-  assert.match(seccionHeaders['content-security-policy'] || '', /script-src 'self' 'unsafe-inline'/);
+  const seccionCsp = seccionHeaders['content-security-policy'] || '';
+  assert.match(seccionCsp, /script-src 'self' 'unsafe-inline'/);
+  assert.doesNotMatch(seccionCsp, /cloudflareinsights/);
 
   const entrarRes = await page.request.get(`${base}/entrar/`, { maxRedirects: 0 });
   assert.equal(entrarRes.status(), 301);
