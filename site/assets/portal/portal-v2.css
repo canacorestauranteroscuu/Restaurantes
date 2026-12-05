@@ -566,6 +566,8 @@ body.is-shot .mock-roles{display:none}
   body.app[data-sheet] .main{z-index:1;position:relative}
   body.app[data-sheet] .scrim{z-index:80}
   body.app[data-sheet] .drawer:not(.phone-gate){z-index:81}
+  body.app[data-sheet] .portal-confirm-scrim{z-index:90}
+  body.app[data-sheet] .portal-confirm{z-index:91}
 }
 .portal-confirm-scrim{position:fixed;inset:0;background:rgba(7,27,51,.45);z-index:65}
 .portal-confirm{

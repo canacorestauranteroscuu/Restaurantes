@@ -10,8 +10,7 @@ import {
   mapAuthError,
   mapRpcError,
   motivoNecesario,
-  isInvitedPendingSendError,
-  INVITED_PENDING_SEND_MESSAGE,
+  SEND_CODE_FAILURE_MESSAGE,
 } from '../site/assets/portal/errors.mjs';
 import { directorioFichaHref } from '../site/assets/portal/helpers.mjs';
 import { hoyChihuahua, montoEsperado, tipoMembresia } from '../site/assets/portal/money.mjs';
@@ -137,15 +136,17 @@ test('el comprobante y la contraseña se validan antes de salir del navegador', 
 });
 
 test('los errores de acceso no dicen si el correo existe', () => {
-  assert.match(mapAuthError({ error_code: 'user_not_found', message: 'User not found' }, 'send'), /solo por invitación/);
-  assert.doesNotMatch(mapAuthError({ error_code: 'user_not_found', message: 'User not found' }, 'send'), /Ya tienes una invitación/);
-  assert.equal(
-    mapAuthError({ status: 422, message: 'Signups not allowed for otp', error_code: 'signup_disabled' }, 'send'),
-    INVITED_PENDING_SEND_MESSAGE,
-  );
-  assert.ok(isInvitedPendingSendError({ message: 'Email not confirmed' }));
-  assert.equal(mapAuthError({ message: 'Email not confirmed' }, 'send'), INVITED_PENDING_SEND_MESSAGE);
-  assert.doesNotMatch(mapAuthError({ message: 'User not found' }, 'send'), /no existe|not found/i);
+  const notFound = mapAuthError({ error_code: 'user_not_found', message: 'User not found' }, 'send');
+  const otpDisabled = mapAuthError({
+    status: 422,
+    message: 'Signups not allowed for otp',
+    error_code: 'signup_disabled',
+  }, 'send');
+  assert.equal(notFound, SEND_CODE_FAILURE_MESSAGE);
+  assert.equal(otpDisabled, SEND_CODE_FAILURE_MESSAGE);
+  assert.doesNotMatch(notFound, /Ya tienes una invitación/);
+  assert.doesNotMatch(otpDisabled, /Ya tienes una invitación/);
+  assert.doesNotMatch(notFound, /no existe|not found/i);
   assert.match(mapAuthError({ error_code: 'over_request_rate_limit', message: 'too many' }, 'send'), /Demasiados intentos/);
   assert.match(mapAuthError({ code: 'otp_expired', message: 'Token has expired or is invalid' }, 'verify'), /venció/);
   assert.match(mapAuthError({ message: 'Token is invalid' }, 'verify'), /no coincide/);
@@ -1062,12 +1063,14 @@ test('revisión: intro según rol y un solo aviso de bloqueo', () => {
   assert.match(PASSWORD_REQUIREMENTS_HINT, /minúscula/);
 });
 
-test('login: invitación pendiente distingue de correo no invitado', () => {
-  assert.equal(mapAuthError({ message: 'User not found', error_code: 'user_not_found' }, 'send'), mapAuthError({ message: 'x', error_code: 'user_not_found' }, 'send'));
-  assert.match(mapAuthError({ message: 'User not found', error_code: 'user_not_found' }, 'send'), /solo por invitación/);
-  assert.equal(mapAuthError({ message: 'Email not confirmed', status: 422 }, 'send'), INVITED_PENDING_SEND_MESSAGE);
-  const loginHtml = renderPortal({ screen: 'login', error: INVITED_PENDING_SEND_MESSAGE });
-  assert.match(loginHtml, /Ya tienes una invitación/);
+test('login: fallo al enviar código usa un solo mensaje neutro', () => {
+  const notFound = mapAuthError({ message: 'User not found', error_code: 'user_not_found' }, 'send');
+  const otpDisabled = mapAuthError({ error_code: 'otp_disabled', message: 'Signups not allowed for otp', status: 422 }, 'send');
+  assert.equal(notFound, otpDisabled);
+  assert.equal(notFound, SEND_CODE_FAILURE_MESSAGE);
+  const loginHtml = renderPortal({ screen: 'login', error: SEND_CODE_FAILURE_MESSAGE });
+  assert.match(loginHtml, /Si tu correo está registrado/);
+  assert.doesNotMatch(loginHtml, /Ya tienes una invitación/);
 });
 
 test('sitio público: CSP permite beacon con slash en script-src', () => {
@@ -1082,6 +1085,8 @@ test('sitio público: CSP permite beacon con slash en script-src', () => {
 test('inicio: hoja cuenta por encima de ficha en 390px', () => {
   const css = readFileSync(join(root, 'site/assets/portal/portal-v2.css'), 'utf8');
   assert.match(css, /max-width:390px[\s\S]*body\.app\[data-sheet\].*z-index:81/);
+  assert.match(css, /body\.app\[data-sheet\] \.portal-confirm\{[^}]*z-index:91/);
+  assert.match(css, /body\.app\[data-sheet\] \.portal-confirm-scrim\{[^}]*z-index:90/);
 });
 
 test('reportar pago: nombre de archivo en el control', () => {
