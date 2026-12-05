@@ -6,6 +6,9 @@ import {
   findAuthUserIdByEmail,
   inviteAbortIfLookupFailed,
   inviteRoleRollbackPlan,
+  SOCIO_ROLE_PRECHECK_CODE,
+  SOCIO_ROLE_PRECHECK_ERROR,
+  socioRolePrecheckFromQuery,
   userCreatedByThisInvite,
 } from '../supabase/functions/portal-usuarios/invite_helpers.mjs';
 
@@ -44,6 +47,28 @@ test('findAuthUserIdByEmail: sin cuenta previa', async () => {
   }), 'nuevo@example.test');
   assert.deepEqual(lookup, { ok: true, userId: null });
   assert.equal(userCreatedByThisInvite(null), true);
+});
+
+test('socioRolePrecheckFromQuery: error antes de escribir rol', () => {
+  const fail = socioRolePrecheckFromQuery({
+    data: null,
+    error: { message: 'db down' },
+  });
+  assert.equal(fail.ok, false);
+  assert.equal(fail.status, 500);
+  assert.deepEqual(fail.body, {
+    error: SOCIO_ROLE_PRECHECK_ERROR,
+    code: SOCIO_ROLE_PRECHECK_CODE,
+  });
+
+  const none = socioRolePrecheckFromQuery({ data: null, error: null });
+  assert.equal(none.ok, true);
+  assert.equal(none.socioRoleExistedBefore, false);
+  assert.equal(none.socioRoleAddedByThisInvite, true);
+
+  const had = socioRolePrecheckFromQuery({ data: { rol: 'socio' }, error: null });
+  assert.equal(had.socioRoleExistedBefore, true);
+  assert.equal(had.socioRoleAddedByThisInvite, false);
 });
 
 test('rollback de roles: solo fila socio si el usuario ya existía', async () => {

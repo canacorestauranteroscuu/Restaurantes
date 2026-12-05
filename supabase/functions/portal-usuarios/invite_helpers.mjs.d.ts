@@ -20,6 +20,20 @@ export function inviteAbortIfLookupFailed(
   | { abort: true; status: 500; error: string }
   | { abort: false; userId: string | null };
 
+export const SOCIO_ROLE_PRECHECK_ERROR: string;
+export const SOCIO_ROLE_PRECHECK_CODE: string;
+
+export function socioRolePrecheckFromQuery(query: {
+  data?: { rol?: string } | null;
+  error?: { message?: string } | null;
+}):
+  | { ok: false; status: 500; body: { error: string; code: string } }
+  | {
+      ok: true;
+      socioRoleExistedBefore: boolean;
+      socioRoleAddedByThisInvite: boolean;
+    };
+
 export function inviteRoleRollbackPlan(flags: {
   userCreatedByInvite: boolean;
   socioRoleAddedByThisInvite: boolean;

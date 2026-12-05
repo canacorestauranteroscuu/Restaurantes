@@ -5,6 +5,7 @@ import {
   findAuthUserIdByEmail as findAuthUserIdByEmailImpl,
   inviteAbortIfLookupFailed,
   inviteRoleRollbackPlan,
+  socioRolePrecheckFromQuery,
   userCreatedByThisInvite,
 } from "./invite_helpers.mjs";
 
@@ -275,14 +276,22 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
     await deleteAuthUser(admin, invitedId);
   };
 
-  const { data: existingSocioRole } = await admin
+  const { data: existingSocioRole, error: existingSocioRoleError } = await admin
     .from("usuario_roles")
     .select("rol")
     .eq("user_id", invitedId)
     .eq("rol", "socio")
     .maybeSingle();
-  const socioRoleExistedBefore = !!existingSocioRole;
-  const socioRoleAddedByThisInvite = !socioRoleExistedBefore;
+  const socioPrecheck = socioRolePrecheckFromQuery({
+    data: existingSocioRole,
+    error: existingSocioRoleError,
+  });
+  if (!socioPrecheck.ok) {
+    await rollbackInviteUser();
+    console.error("invite_socio_role_lookup_failed", invitedId, existingSocioRoleError?.message);
+    return json(socioPrecheck.body, socioPrecheck.status, origin);
+  }
+  const { socioRoleAddedByThisInvite } = socioPrecheck;
 
   const { error: roleError } = await admin.from("usuario_roles").upsert(
     { user_id: invitedId, rol: "socio" },

@@ -41,6 +41,29 @@ export function inviteAbortIfLookupFailed(lookup) {
   return { abort: false, userId: lookup.userId ?? null };
 }
 
+export const SOCIO_ROLE_PRECHECK_ERROR =
+  'No pudimos verificar los roles del usuario antes de invitar. Intenta de nuevo en un momento.';
+export const SOCIO_ROLE_PRECHECK_CODE = 'invite_socio_role_lookup_failed';
+
+/**
+ * @param {{ data?: { rol?: string } | null; error?: { message?: string } | null }} query
+ */
+export function socioRolePrecheckFromQuery(query) {
+  if (query.error) {
+    return {
+      ok: false,
+      status: 500,
+      body: { error: SOCIO_ROLE_PRECHECK_ERROR, code: SOCIO_ROLE_PRECHECK_CODE },
+    };
+  }
+  const socioRoleExistedBefore = !!query.data;
+  return {
+    ok: true,
+    socioRoleExistedBefore,
+    socioRoleAddedByThisInvite: !socioRoleExistedBefore,
+  };
+}
+
 /**
  * @param {{ userCreatedByInvite: boolean; socioRoleAddedByThisInvite: boolean }} flags
  */
