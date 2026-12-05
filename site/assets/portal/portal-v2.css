@@ -522,7 +522,7 @@ body.is-shot .mock-roles{display:none}
 @media (max-width:1023px){.portal-toast{bottom:calc(var(--tabbar) + 88px)}}
 @media (max-width:1023px){
   body.app[data-sheet] .portal-toast{
-    top:calc(44px + 54px + env(safe-area-inset-top,0px));
+    top:calc(44px + 88px + env(safe-area-inset-top,0px));
     bottom:auto;
   }
 }
