@@ -255,7 +255,7 @@ async function handleInvite(body: InviteBody, origin: string | null): Promise<Re
 
   if (inviteError || !inviteData.user) {
     const msg = inviteError?.message?.includes("already")
-      ? "Ese correo ya tiene cuenta; asigne el usuario desde la Presidencia"
+      ? "Ese correo ya tiene cuenta; asigna el usuario desde la Presidencia"
       : "No se pudo enviar la invitación";
     return json({ error: msg }, 400, origin);
   }
