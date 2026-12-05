@@ -13,6 +13,8 @@ import {
   eventoDraftFromEvento,
   eventoFormDraftAfterDelete,
   shouldClearEventoFormDraftOnLeave,
+  applyEventosLoad,
+  reloadEventosCalendar,
 } from './eventoForm.mjs';
 import { captureDecideDrafts, renderPortal, textoEsperado } from './view.mjs';
 import { parseHash, normalizeRoute, hashFor } from './routes.mjs';
@@ -39,7 +41,9 @@ const state = {
   calView: 'proximos',
   infoTab: 'avisos',
   eventos: [],
-  eventosError: '',
+  eventosLoadError: '',
+  eventoFormError: '',
+  eventosRetrying: false,
   eventoFormDraft: null,
   informacion: null,
   perfil: { nombre: '', telefono: '' },
@@ -120,8 +124,23 @@ function paint() {
   root.innerHTML = html;
   syncCodeCells();
   bindDatePickers(root);
+  bindCalendarioRetry(root);
   focusRouteHeading();
   focusRevisionDecisionError();
+}
+
+function bindCalendarioRetry(host) {
+  const btn = host.querySelector('#retry-eventos-load');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    void retryEventosLoad();
+  });
+}
+
+async function retryEventosLoad() {
+  if (state.eventosRetrying) return;
+  await reloadEventosCalendar(state, () => api.loadEventos());
+  paint();
 }
 
 function focusRevisionDecisionError() {
@@ -248,12 +267,7 @@ async function loadExtras() {
     api.loadInformacion(),
     api.loadPerfil(),
   ]);
-  if (ev.ok) {
-    state.eventos = ev.eventos;
-    state.eventosError = '';
-  } else {
-    state.eventosError = ev.message || 'No pudimos cargar el calendario.';
-  }
+  applyEventosLoad(state, ev);
   if (info.ok) state.informacion = info.informacion;
   if (perfil.ok) {
     state.perfil = perfil.perfil;
@@ -586,7 +600,7 @@ root.addEventListener('submit', async (event) => {
     const data = new FormData(form);
     state.eventoFormDraft = eventoDraftFromFormData(data, form.dataset.id || state.eventoFormDraft?.id || '');
     state.busy = true;
-    state.eventosError = '';
+    state.eventoFormError = '';
     paint();
     const inicio = combineEventoIso(data.get('fecha'), data.get('hora'));
     const finFecha = data.get('fin_fecha');
@@ -604,12 +618,11 @@ root.addEventListener('submit', async (event) => {
     });
     state.busy = false;
     if (!result.ok) {
-      state.eventosError = result.message;
+      state.eventoFormError = result.message;
       paint();
       return;
     }
-    const ev = await api.loadEventos();
-    if (ev.ok) state.eventos = ev.eventos;
+    applyEventosLoad(state, await api.loadEventos());
     state.eventoFormDraft = null;
     paint();
     return;
@@ -820,19 +833,18 @@ root.addEventListener('click', async (event) => {
     const result = await api.deleteEvento(btn.dataset.deleteEvento);
     state.busy = false;
     if (!result.ok) {
-      state.eventosError = result.message;
+      state.eventoFormError = result.message;
       paint();
       return;
     }
-    const ev = await api.loadEventos();
-    if (ev.ok) state.eventos = ev.eventos;
+    applyEventosLoad(state, await api.loadEventos());
     state.eventoFormDraft = eventoFormDraftAfterDelete(state.eventoFormDraft, btn.dataset.deleteEvento);
     paint();
     return;
   }
   if (btn.dataset.cancelEventoEdit != null || btn.dataset.newEvento != null) {
     state.eventoFormDraft = null;
-    state.eventosError = '';
+    state.eventoFormError = '';
     paint();
     return;
   }
@@ -840,7 +852,7 @@ root.addEventListener('click', async (event) => {
     const ev = state.eventos.find((e) => e.id === btn.dataset.editEvento);
     if (ev) {
       state.eventoFormDraft = eventoDraftFromEvento(ev);
-      state.eventosError = '';
+      state.eventoFormError = '';
       paint();
     }
     return;

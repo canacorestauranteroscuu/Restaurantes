@@ -661,8 +661,8 @@ function renderCalendario(state) {
   const emptyCopy = verAnteriores
     ? 'No hay eventos anteriores registrados.'
     : 'Sin eventos próximos · La fecha de la junta mensual se anuncia aquí.';
-  const calError = state.eventosError || '';
-  const listHtml = calError
+  const loadFailed = Boolean(state.eventosLoadError);
+  const listHtml = loadFailed
     ? ''
     : list.length
       ? list.map((ev, i) => renderEventoItem(ev, i + 2, verAnteriores)).join('')
@@ -684,6 +684,7 @@ function renderCalendario(state) {
         <div class="field"><label for="evt-lugar">Lugar</label><input class="input" id="evt-lugar" name="lugar" value="${escapeHtml(evDraft.lugar || '')}"></div>
         <div class="field"><label for="evt-desc">Descripción</label><textarea class="input" id="evt-desc" name="descripcion" rows="2">${escapeHtml(evDraft.descripcion || '')}</textarea></div>
         <div class="field"><label for="evt-minuta">Minuta (URL, eventos anteriores)</label><input class="input" id="evt-minuta" name="minuta_url" type="url" inputmode="url" value="${escapeHtml(evDraft.minuta_url || '')}"></div>
+        ${state.eventoFormError ? `<p class="alert evento-form-error" role="alert">${svg('alert', 'ico-sm')}${escapeHtml(state.eventoFormError)}</p>` : ''}
         <div class="btn-row" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px">
           <button class="btn btn-primary" type="submit"${state.busy ? ' disabled' : ''}>Guardar evento</button>
           ${editingEvento ? '<button type="button" class="btn btn-ghost" data-cancel-evento-edit>Cancelar edición</button>' : ''}
@@ -695,7 +696,13 @@ function renderCalendario(state) {
         <button type="button" class="btn btn-text" data-delete-evento="${escapeHtml(ev.id)}">Eliminar</button></div>`).join('')}
       </section>`
     : '';
-  const err = calError ? alertBox(calError) : '';
+  const err = loadFailed
+    ? `<section class="cal-load-alert enter" role="alert">
+    <h2 class="cal-load-alert-title">No se pudo cargar el calendario</h2>
+    <p class="cal-load-alert-body">Revisa tu conexión e inténtalo de nuevo.</p>
+    <button type="button" class="btn btn-ghost" id="retry-eventos-load"${state.eventosRetrying ? ' disabled' : ''}>Reintentar</button>
+  </section>`
+    : '';
   return `<div class="wrap">
     <header class="page-head enter"><div><p class="eyebrow">Juntas y eventos de la Sección</p><h1 class="title" tabindex="-1">Calendario</h1></div>
       <nav class="tabs-seg" aria-label="Filtro"><a class="${verAnteriores ? '' : 'is-on'}" href="#/calendario"${verAnteriores ? '' : ' aria-current="true"'}>Próximos</a><a class="${verAnteriores ? 'is-on' : ''}" href="#/calendario?ver=anteriores"${verAnteriores ? ' aria-current="true"' : ''}>Anteriores</a></nav>

@@ -545,6 +545,20 @@ body.is-shot .mock-roles{display:none}
   cursor:pointer;
   font-size:16px;
 }
+.date-picker-shell:focus-within .date-picker-display{
+  border-color:var(--blue);
+  box-shadow:0 0 0 4px rgba(11,74,133,.14);
+}
+.cal-load-alert{
+  margin-bottom:16px;
+  padding:16px 18px;
+  border-radius:var(--r-card);
+  background:var(--surface-2);
+  box-shadow:inset 0 0 0 1px var(--border);
+}
+.cal-load-alert-title{margin:0 0 6px;font-family:var(--serif);font-size:18px;font-weight:600;color:var(--ink)}
+.cal-load-alert-body{margin:0 0 14px;font-size:14px;color:var(--muted);line-height:1.45}
+.evento-form-error{margin:0 0 12px}
 .fv-fecha-short{display:none}
 @media (max-width:390px){
   .fv-fecha-long{display:none}

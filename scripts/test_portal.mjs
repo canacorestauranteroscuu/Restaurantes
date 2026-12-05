@@ -25,6 +25,7 @@ import {
   eventoDraftFromEvento,
   eventoFormDraftAfterDelete,
   shouldClearEventoFormDraftOnLeave,
+  reloadEventosCalendar,
 } from '../site/assets/portal/eventoForm.mjs';
 import { revisionQueueIntro } from '../site/assets/portal/revisionCopy.mjs';
 import { PASSWORD_REQUIREMENTS_HINT } from '../site/assets/portal/validate.mjs';
@@ -844,6 +845,8 @@ test('calendario: fecha con etiqueta en español y código sin letras', () => {
   assert.match(dateInput, /try\s*\{/);
   assert.doesNotMatch(dateInput, /date-picker-btn/);
   assert.doesNotMatch(dateCss, /\.date-picker-native\{[^}]*pointer-events:\s*none/);
+  assert.match(dateCss, /date-picker-shell:focus-within \.date-picker-display/);
+  assert.match(dateCss, /border-color:var\(--blue\)/);
   assert.match(dateCss, /date-picker-native/);
   const revision = renderPortal({
     screen: 'app',
@@ -883,13 +886,14 @@ test('calendario conserva borrador e id tras error al guardar', () => {
     staff: true,
     eventos: [{ id: 'ev-edit-1', titulo: 'Junta ordinaria', inicio: '2026-12-10T16:00:00.000Z' }],
     eventoFormDraft: draft,
-    eventosError: 'La minuta debe ser una URL que empiece con https://.',
+    eventoFormError: 'La minuta debe ser una URL que empiece con https://.',
     hoy: '2026-11-19',
   });
   assert.match(html, /data-id="ev-edit-1"/);
   assert.match(html, /value="Junta ordinaria"/);
   assert.match(html, /value="http:\/\/x"/);
-  assert.match(html, /La minuta debe/);
+  assert.match(html, /evento-form-error[\s\S]*La minuta debe/);
+  assert.match(html, /Junta ordinaria/);
   const fromEdit = eventoDraftFromEvento({
     id: 'ev-edit-1',
     titulo: 'Previo',
@@ -904,18 +908,55 @@ test('calendario conserva borrador e id tras error al guardar', () => {
 });
 
 test('calendario: error de carga visible sin vacío para socios', () => {
-  const msg = 'No pudimos cargar el calendario.';
   const html = renderPortal({
     screen: 'app',
     route: { section: 'calendario', sub: '', sheet: null, query: new URLSearchParams() },
     roles: ['socio'],
     staff: false,
     eventos: [],
-    eventosError: msg,
+    eventosLoadError: 'No pudimos cargar el calendario.',
     hoy: '2026-11-19',
   });
-  assert.match(html, new RegExp(msg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(html, /No se pudo cargar el calendario/);
+  assert.match(html, /Revisa tu conexión e inténtalo de nuevo/);
+  assert.match(html, /id="retry-eventos-load"/);
   assert.doesNotMatch(html, /Sin eventos próximos/);
+});
+
+test('calendario: reintentar vuelve a pedir eventos', async () => {
+  const calls = [];
+  const state = { eventos: [], eventosLoadError: 'falló', eventosRetrying: false };
+  const load = async () => {
+    calls.push(1);
+    return {
+      ok: true,
+      eventos: [{ id: 'e1', titulo: 'Junta', inicio: '2026-12-10T16:00:00.000Z' }],
+    };
+  };
+  const ok = await reloadEventosCalendar(state, load);
+  assert.equal(ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(state.eventosLoadError, '');
+  assert.equal(state.eventos.length, 1);
+  assert.equal(state.eventosRetrying, false);
+  const appJs = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(appJs, /bindCalendarioRetry/);
+  assert.match(appJs, /addEventListener\('click'/);
+});
+
+test('calendario: error al guardar deja la lista y muestra alerta en el formulario', () => {
+  const html = renderPortal({
+    screen: 'app',
+    route: { section: 'calendario', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['presidente'],
+    staff: true,
+    eventos: [{ id: 'ev-1', titulo: 'Junta mensual', inicio: '2026-12-15T16:00:00.000Z', tipo: 'junta' }],
+    eventoFormError: 'La minuta debe ser una URL que empiece con https://.',
+    hoy: '2026-11-19',
+  });
+  assert.match(html, /evento-form-error[\s\S]*La minuta debe/);
+  assert.match(html, /Junta mensual/);
+  assert.doesNotMatch(html, /No se pudo cargar el calendario/);
 });
 
 test('eventoFormDraft: limpiar al salir, borrar, cancelar y nuevo', () => {

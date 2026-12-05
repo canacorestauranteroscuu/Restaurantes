@@ -1,5 +1,28 @@
 const TZ = 'America/Chihuahua';
 
+export const EVENTOS_LOAD_DEFAULT_MSG = 'No pudimos cargar el calendario.';
+
+export function applyEventosLoad(state, result) {
+  if (result.ok) {
+    state.eventos = result.eventos;
+    state.eventosLoadError = '';
+    return true;
+  }
+  state.eventosLoadError = result.message || EVENTOS_LOAD_DEFAULT_MSG;
+  return false;
+}
+
+/** Reintento manual del calendario (botón Reintentar). */
+export async function reloadEventosCalendar(state, loadEventos) {
+  state.eventosRetrying = true;
+  try {
+    const result = await loadEventos();
+    return applyEventosLoad(state, result);
+  } finally {
+    state.eventosRetrying = false;
+  }
+}
+
 export function combineEventoIso(fecha, hora) {
   if (!fecha || !hora) return '';
   const d = new Date(`${fecha}T${hora}:00`);
