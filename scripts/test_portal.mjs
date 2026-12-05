@@ -1102,7 +1102,10 @@ test('reportar pago: nombre de archivo en el control', () => {
   assert.match(appJs, /nameEl\.textContent = file\.name/);
   assert.match(appJs, /setAttribute\('title', file\.name\)/);
   assert.match(css, /\.comprobante-filename\{[^}]*text-overflow:ellipsis/);
-  assert.match(css, /\.drop > span:has\(\.comprobante-filename\)\{min-width:0\}/);
+  assert.match(css, /\.drop\{[^}]*min-width:0[^}]*max-width:100%[^}]*overflow:hidden/);
+  assert.match(css, /\.drop > span:has\(\.comprobante-filename\)\{[^}]*flex:1 1 auto/);
+  assert.match(css, /\.drawer-body\{[^}]*min-width:0/);
+  assert.match(css, /\.drawer \.field\{min-width:0\}/);
   assert.match(appJs, /Elige un archivo/);
 });
 
