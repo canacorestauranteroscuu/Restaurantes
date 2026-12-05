@@ -6,7 +6,14 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createPortalApi, normalizeEvento, safeDownloadUrl, uploadOptions } from '../site/assets/portal/api.mjs';
 import { fechaCivilChihuahua, formatoHoraEvento, tipoEventoDesdeHorario } from '../site/assets/portal/eventos.mjs';
-import { mapAuthError, mapRpcError, motivoNecesario } from '../site/assets/portal/errors.mjs';
+import {
+  mapAuthError,
+  mapRpcError,
+  motivoNecesario,
+  isInvitedPendingSendError,
+  INVITED_PENDING_SEND_MESSAGE,
+} from '../site/assets/portal/errors.mjs';
+import { directorioFichaHref } from '../site/assets/portal/helpers.mjs';
 import { hoyChihuahua, montoEsperado, tipoMembresia } from '../site/assets/portal/money.mjs';
 import {
   comprobantePath,
@@ -130,10 +137,14 @@ test('el comprobante y la contraseña se validan antes de salir del navegador', 
 });
 
 test('los errores de acceso no dicen si el correo existe', () => {
-  assert.match(mapAuthError({ error_code: 'user_not_found', message: 'User not found' }, 'send'), /invitación/);
-  assert.match(mapAuthError({ message: 'Signups not allowed' }, 'send'), /invitación/);
-  assert.match(mapAuthError({ error_code: 'signup_disabled', message: 'Signups not allowed for otp' }, 'send'), /invitación/);
-  assert.doesNotMatch(mapAuthError({ error_code: 'signup_disabled', message: 'Signups not allowed for otp' }, 'send'), /Ya tengo un código/);
+  assert.match(mapAuthError({ error_code: 'user_not_found', message: 'User not found' }, 'send'), /solo por invitación/);
+  assert.doesNotMatch(mapAuthError({ error_code: 'user_not_found', message: 'User not found' }, 'send'), /Ya tienes una invitación/);
+  assert.equal(
+    mapAuthError({ status: 422, message: 'Signups not allowed for otp', error_code: 'signup_disabled' }, 'send'),
+    INVITED_PENDING_SEND_MESSAGE,
+  );
+  assert.ok(isInvitedPendingSendError({ message: 'Email not confirmed' }));
+  assert.equal(mapAuthError({ message: 'Email not confirmed' }, 'send'), INVITED_PENDING_SEND_MESSAGE);
   assert.doesNotMatch(mapAuthError({ message: 'User not found' }, 'send'), /no existe|not found/i);
   assert.match(mapAuthError({ error_code: 'over_request_rate_limit', message: 'too many' }, 'send'), /Demasiados intentos/);
   assert.match(mapAuthError({ code: 'otp_expired', message: 'Token has expired or is invalid' }, 'verify'), /venció/);
@@ -791,7 +802,12 @@ test('el repo no guarda la service role ni abre otros origenes', () => {
   );
   assert.match(portalBlock, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
   assert.doesNotMatch(portalBlock, /script-src 'self' 'unsafe-inline'/);
-  assert.doesNotMatch(siteBlock, /cloudflareinsights/);
+  assert.match(siteBlock, /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\//);
+  assert.match(siteBlock, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
+  assert.doesNotMatch(
+    siteBlock,
+    /script-src[^;]*https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js(?:\s|;|$)/,
+  );
   const redirects = readFileSync(join(root, 'site/_redirects'), 'utf8');
   assert.match(redirects, /\/entrar \/portal\/ 301/);
   assert.match(redirects, /\/entrar\/ \/portal\/ 301/);
@@ -1044,6 +1060,67 @@ test('revisión: intro según rol y un solo aviso de bloqueo', () => {
   const viewJs = readFileSync(join(root, 'site/assets/portal/view.mjs'), 'utf8');
   assert.match(viewJs, /PASSWORD_REQUIREMENTS_HINT/);
   assert.match(PASSWORD_REQUIREMENTS_HINT, /minúscula/);
+});
+
+test('login: invitación pendiente distingue de correo no invitado', () => {
+  assert.equal(mapAuthError({ message: 'User not found', error_code: 'user_not_found' }, 'send'), mapAuthError({ message: 'x', error_code: 'user_not_found' }, 'send'));
+  assert.match(mapAuthError({ message: 'User not found', error_code: 'user_not_found' }, 'send'), /solo por invitación/);
+  assert.equal(mapAuthError({ message: 'Email not confirmed', status: 422 }, 'send'), INVITED_PENDING_SEND_MESSAGE);
+  const loginHtml = renderPortal({ screen: 'login', error: INVITED_PENDING_SEND_MESSAGE });
+  assert.match(loginHtml, /Ya tienes una invitación/);
+});
+
+test('sitio público: CSP permite beacon con slash en script-src', () => {
+  const headers = readFileSync(join(root, 'site/_headers'), 'utf8');
+  const siteLine = headers.split('\n').find((l) => l.includes('Content-Security-Policy') && l.includes('unsafe-inline'));
+  assert.match(siteLine, /beacon\.min\.js\//);
+  assert.match(siteLine, /connect-src[^;]*cloudflareinsights\.com/);
+  const cspCount = (headers.match(/Content-Security-Policy:/g) || []).length;
+  assert.equal(cspCount, 2);
+});
+
+test('inicio: hoja cuenta por encima de ficha en 390px', () => {
+  const css = readFileSync(join(root, 'site/assets/portal/portal-v2.css'), 'utf8');
+  assert.match(css, /max-width:390px[\s\S]*body\.app\[data-sheet\].*z-index:81/);
+});
+
+test('reportar pago: nombre de archivo en el control', () => {
+  const viewJs = readFileSync(join(root, 'site/assets/portal/view.mjs'), 'utf8');
+  const appJs = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(viewJs, /comprobante-filename/);
+  assert.match(appJs, /comprobante-filename/);
+  assert.match(appJs, /nameEl\.textContent = file\.name/);
+  assert.match(appJs, /Elige un archivo/);
+});
+
+test('inicio: carga de extras y enlace a directorio solo con slug', () => {
+  assert.equal(directorioFichaHref({ slug: 'fonda-norte' }), '/restaurantes/#r-fonda-norte');
+  assert.equal(directorioFichaHref({ slug: '' }), '');
+  assert.equal(directorioFichaHref(null), '');
+  const loading = renderPortal({
+    screen: 'app',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: 'fonda' }],
+    staff: false,
+    inicioExtrasReady: false,
+    hoy: '2026-11-19',
+  });
+  assert.match(loading, /Cargando tu inicio/);
+  assert.match(loading, /aria-busy="true"/);
+  const sinSlug = renderPortal({
+    screen: 'app',
+    route: { section: 'inicio', sub: '', sheet: null, query: new URLSearchParams() },
+    roles: ['socio'],
+    socios: [{ id: SOCIO, nombre: 'Fonda', slug: '' }],
+    staff: false,
+    inicioExtrasReady: true,
+    hoy: '2026-11-19',
+  });
+  assert.match(sinSlug, /Tu ficha en el directorio/);
+  assert.doesNotMatch(sinSlug, /Ver mi ficha/);
+  const appJs = readFileSync(join(root, 'site/assets/portal/app.mjs'), 'utf8');
+  assert.match(appJs, /inicioExtrasReady = false/);
 });
 
 test('paint sincroniza data-sheet y atributos en document.body', () => {

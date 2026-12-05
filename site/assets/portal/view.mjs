@@ -31,6 +31,7 @@ import {
   portalRolesList,
   portalTierFromRoles,
   portalTierRoleLocked,
+  directorioFichaHref,
 } from './helpers.mjs';
 import {
   hasStoredPhone,
@@ -487,7 +488,7 @@ function renderPagoForm(state, { inline = false } = {}) {
     <div class="field"><label for="monto">Monto que aparece en tu comprobante</label><div class="input-prefix"><span>$</span><input class="input" id="monto" name="monto" inputmode="decimal" autocomplete="off" required placeholder="1200.00" value="${escapeHtml(state.monto || '')}"></div></div>
     ${metodoField}
     <div class="field"><span class="lbl">Comprobante</span>
-      <label class="drop"><span class="di">${svg('upload', 'ico-sm')}</span><span style="flex:1"><strong style="display:block">Elige un archivo</strong><span class="small muted">JPG, PNG o PDF, hasta 10 MB</span></span>
+      <label class="drop"><span class="di">${svg('upload', 'ico-sm')}</span><span style="flex:1"><strong class="comprobante-filename" style="display:block">Elige un archivo</strong><span class="small muted">JPG, PNG o PDF, hasta 10 MB</span></span>
       <input id="comprobante" name="comprobante" type="file" class="sr-only" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" required></label></div>
     <div class="server-box" role="status">${svg('check', 'ico-sm')}<span class="k">Cuota que confirma el servidor</span><p id="esperado" class="v">${esperadoInner}</p></div>
     ${alertBox(state.pagoError)}
@@ -508,7 +509,28 @@ function renderReportarSheet(state) {
   </section>`;
 }
 
+function renderInicioExtrasLoading(state) {
+  const socio = socioPrincipal(state);
+  const { saludo } = saludoChihuahua();
+  const nombre = socio?.nombre || 'Sección Restauranteros';
+  return `<div class="wrap" aria-busy="true">
+    <p class="sr-only" role="status">Cargando tu inicio…</p>
+    <section class="hero enter" aria-label="Bienvenida">${heroPicture('hero-mesa-chihuahua', '/assets/fotos/hero-tacos-movil.webp')}
+      <div class="hero-row">
+        ${tileMarkup({ slug: socio?.slug, nombre, size: 'tile--lg', float: true, version: socio?.logoVersion })}
+        <div><p class="hi">${escapeHtml(saludo)}</p><h1 class="hn" tabindex="-1">${escapeHtml(nombre)}</h1></div>
+      </div>
+    </section>
+    <div class="grid-home">
+      <div class="card"><div class="sk" style="height:14px;width:45%"></div><div class="sk" style="height:40px;width:60%;margin-top:18px"></div></div>
+      <div class="card"><div class="sk" style="height:14px;width:55%"></div><div class="sk" style="height:72px;margin-top:18px"></div></div>
+      <div class="card"><div class="sk" style="height:14px;width:50%"></div><div class="sk" style="height:56px;margin-top:18px"></div></div>
+    </div>
+  </div>`;
+}
+
 function renderInicio(state) {
+  if (state.inicioExtrasReady === false) return renderInicioExtrasLoading(state);
   const socio = socioPrincipal(state);
   const { saludo } = saludoChihuahua();
   const hoy = state.hoy || hoyChihuahua();
@@ -551,11 +573,12 @@ function renderInicio(state) {
     ? `<p class="at">${aviso.nuevo ? '<span class="new-dot" aria-label="Nuevo"></span>' : ''}${escapeHtml(aviso.titulo || aviso.headline || '')}</p><p>${escapeHtml(aviso.cuerpo || aviso.body || '')}</p>`
     : `<p class="small muted">Sin avisos nuevos · Cuando la Sección publique uno, aparece aquí.</p>`}
   </section>`;
-  const fichaCard = showMembresia && socio?.slug
+  const fichaHref = directorioFichaHref(socio);
+  const fichaCard = showMembresia && socio
     ? `<section class="card enter ficha-card" style="--i:4" aria-labelledby="h-fi"><div class="ficha-row">
       ${tileMarkup({ slug: socio.slug, nombre: socio.nombre, size: 'tile--md', version: socio.logoVersion })}
       <div><h2 class="ft" id="h-fi">Tu ficha en el directorio</h2><p class="fs">Así te encuentran los clientes en sercanaco.com y en la Ruleta del sabor.</p></div>
-      <a class="btn btn-ghost" href="/restaurantes/#r-${escapeHtml(socio.slug)}">Ver mi ficha ${svg('ext', 'ico-sm')}</a>
+      ${fichaHref ? `<a class="btn btn-ghost" href="${escapeHtml(fichaHref)}">Ver mi ficha ${svg('ext', 'ico-sm')}</a>` : ''}
     </div></section>`
     : '';
   const noRole = !showSocio(state) && !state.staff

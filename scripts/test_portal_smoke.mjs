@@ -387,12 +387,12 @@ test('recorrido del portal', { timeout: 90000 }, async () => {
   assert.match(cspPortal, /connect-src[^;]*https:\/\/cloudflareinsights\.com(?:\s|;|$)/);
   const rootHeaders = responseHeadersFor('/');
   const rootCsp = rootHeaders['content-security-policy'] || '';
-  assert.match(rootCsp, /script-src 'self' 'unsafe-inline'/);
-  assert.doesNotMatch(rootCsp, /cloudflareinsights/);
+  assert.match(rootCsp, /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\//);
+  assert.match(rootCsp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
   const seccionHeaders = responseHeadersFor('/restauranteros/');
   const seccionCsp = seccionHeaders['content-security-policy'] || '';
-  assert.match(seccionCsp, /script-src 'self' 'unsafe-inline'/);
-  assert.doesNotMatch(seccionCsp, /cloudflareinsights/);
+  assert.match(seccionCsp, /script-src 'self' 'unsafe-inline' https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js\//);
+  assert.match(seccionCsp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
 
   const entrarRes = await page.request.get(`${base}/entrar/`, { maxRedirects: 0 });
   assert.equal(entrarRes.status(), 301);

@@ -1,5 +1,36 @@
 function blob(error) {
-  return `${error?.code || ''} ${error?.message || ''} ${error?.msg || ''} ${error?.error_code || ''}`.toLowerCase();
+  return `${error?.code || ''} ${error?.message || ''} ${error?.msg || ''} ${error?.error_code || ''} ${error?.status || ''}`.toLowerCase();
+}
+
+export const INVITED_PENDING_SEND_MESSAGE =
+  'Ya tienes una invitación. Usa el código que llegó a tu correo de invitación, o pide a tu mesa directiva que te la reenvíe.';
+
+const GENERIC_INVITE_ONLY_MESSAGE =
+  'No pudimos enviar el código. El acceso es solo por invitación de la Sección.';
+
+/** Invited / existing auth user who must use the invitation OTP flow, not sendCode. */
+export function isInvitedPendingSendError(error) {
+  const text = blob(error);
+  if (text.includes('user not found') || text.includes('user_not_found')) return false;
+  if (
+    text.includes('email_not_confirmed')
+    || text.includes('email not confirmed')
+    || text.includes('not confirmed')
+    || text.includes('confirm your email')
+  ) {
+    return true;
+  }
+  if (
+    text.includes('user_already_exists')
+    || text.includes('already been registered')
+    || text.includes('already registered')
+    || text.includes('user already')
+  ) {
+    return true;
+  }
+  if (text.includes('otp_disabled') || text.includes('otp disabled')) return true;
+  if (text.includes('signup') && text.includes('not allowed') && !text.includes('not found')) return true;
+  return false;
 }
 
 export function mapAuthError(error, phase) {
@@ -18,6 +49,9 @@ export function mapAuthError(error, phase) {
   if (phase === 'verify' && (text.includes('otp_invalid') || text.includes('invalid') || text.includes('token'))) {
     return 'El código no coincide. Revisa los 6 dígitos e intenta de nuevo.';
   }
+  if (phase === 'send' && isInvitedPendingSendError(error)) {
+    return INVITED_PENDING_SEND_MESSAGE;
+  }
   if (
     phase === 'send'
     && (
@@ -29,7 +63,7 @@ export function mapAuthError(error, phase) {
       || text.includes('user_not_found')
     )
   ) {
-    return 'No pudimos enviar el código. El acceso es solo por invitación de la Sección.';
+    return GENERIC_INVITE_ONLY_MESSAGE;
   }
   if (phase === 'password' && (text.includes('weak') || text.includes('password'))) {
     return 'La contraseña no cumple la política del portal. Usa al menos 10 caracteres, con mayúscula, minúscula, dígito y símbolo.';
